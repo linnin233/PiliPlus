@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/common/widgets/cropped_image.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
@@ -494,7 +495,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           final type = plPlayerController.superResolutionType.value;
           return PopupMenuButton<SuperResolutionType>(
             tooltip: '超分辨率',
-            requestFocus: false,
+            requestFocus: TvMode.enabled,
             initialValue: type,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
@@ -593,7 +594,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           final fit = plPlayerController.videoFit.value;
           return PopupMenuButton<VideoFitType>(
             tooltip: '画面比例',
-            requestFocus: false,
+            requestFocus: TvMode.enabled,
             initialValue: fit,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
@@ -632,7 +633,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           if (list != null && list.isNotEmpty) {
             return PopupMenuButton<String>(
               tooltip: '翻译',
-              requestFocus: false,
+              requestFocus: TvMode.enabled,
               initialValue: videoDetailController.currLang.value,
               onSelected: videoDetailController.setLanguage,
               color: Colors.black.withValues(alpha: 0.8),
@@ -678,7 +679,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             final val = videoDetailController.vttSubtitlesIndex.value;
             return PopupMenuButton<int>(
               tooltip: '字幕',
-              requestFocus: false,
+              requestFocus: TvMode.enabled,
               initialValue: val,
               color: Colors.black.withValues(alpha: 0.8),
               itemBuilder: (context) {
@@ -735,7 +736,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       BottomControlType.speed => Obx(
         () => PopupMenuButton<double>(
           tooltip: '倍速',
-          requestFocus: false,
+          requestFocus: TvMode.enabled,
           initialValue: plPlayerController.playbackSpeed,
           color: Colors.black.withValues(alpha: 0.8),
           itemBuilder: (context) {
@@ -781,7 +782,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           final availableQa = videoInfo.dash!.video!.availableVideoQualities;
           return PopupMenuButton<int>(
             tooltip: '画质',
-            requestFocus: false,
+            requestFocus: TvMode.enabled,
             initialValue: currentVideoQa.code,
             color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {

@@ -147,7 +147,12 @@ class BottomControl extends StatelessWidget {
               ),
             ),
           ),
-          buildBottomControl(),
+          Obx(
+            () => ExcludeFocus(
+              excluding: !controller.showControls.value,
+              child: buildBottomControl(),
+            ),
+          ),
         ],
       ),
     );

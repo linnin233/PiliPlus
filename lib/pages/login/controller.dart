@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/login/captcha_config.dart';
 import 'package:PiliPlus/models/login/model.dart';
 import 'package:PiliPlus/pages/login/geetest/geetest_webview_dialog.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -709,6 +710,149 @@ class LoginPageController extends GetxController
       context: parentContext,
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
+        debugPrint('[Acct] tv=${TvMode.enabled} quick=$quickSelect');
+        void onConfirm() {
+          Get.back();
+          for (final type in AccountType.values) {
+            final index = type.index;
+            final account = quickSelect
+                ? selectAccount.first
+                : selectAccount[index];
+            if (account != Accounts.accountMode[index]) {
+              Accounts.set(type, account);
+            }
+          }
+        }
+
+        // The AlertDialog actions live outside the scroll view. Flutter's
+        // directional traversal keeps DOWN/UP inside the focused scrollable,
+        // so on TV the confirm button could never be reached. Put a TV-only
+        // confirm row inside the scrollable content as well.
+        Widget tvConfirmRow() => Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: Get.back,
+                  child: Text(
+                    '取消',
+                    style: TextStyle(color: colorScheme.outline),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(onPressed: onConfirm, child: const Text('确定')),
+              ],
+            ),
+          ),
+        );
+
+        Widget accountChooser() {
+          if (TvMode.enabled) {
+            // RadioGroup consumes the arrow keys to change the selected radio,
+            // so on TV the focus could never leave the group. Use plain
+            // focusable rows instead; arrows then move the focus normally.
+            final children = <Widget>[];
+            if (quickSelect) {
+              for (final entry in options.entries) {
+                children.add(
+                  _TvAccountRadio<Account>(
+                    value: entry.key,
+                    title: entry.value,
+                    groupValue: selectAccount[0],
+                    onChanged: (v) {
+                      selectAccount.fillRange(0, selectAccount.length, v);
+                      (context as Element).markNeedsBuild();
+                    },
+                  ),
+                );
+              }
+            } else {
+              for (final e in AccountType.values) {
+                children
+                  ..add(
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22, top: 8),
+                      child: Text(
+                        e.title,
+                        style: TextStyle(color: colorScheme.outline),
+                      ),
+                    ),
+                  )
+                  ..addAll(
+                    options.entries.map(
+                      (entry) => _TvAccountRadio<Account>(
+                        value: entry.key,
+                        title: entry.value,
+                        groupValue: selectAccount[e.index],
+                        onChanged: (v) {
+                          selectAccount[e.index] = v;
+                          (context as Element).markNeedsBuild();
+                        },
+                      ),
+                    ),
+                  );
+              }
+            }
+            children.add(tvConfirmRow());
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            );
+          }
+          return quickSelect
+              ? Builder(
+                  builder: (context) => RadioGroup<Account>(
+                    groupValue: selectAccount[0],
+                    onChanged: (v) {
+                      selectAccount.fillRange(0, selectAccount.length, v);
+                      (context as Element).markNeedsBuild();
+                    },
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        ...options.entries
+                            .map(
+                              (entry) => RadioWidget<Account>(
+                                value: entry.key,
+                                title: entry.value,
+                                mainAxisSize: .max,
+                                padding: PlatformUtils.isDesktop
+                                    ? const .only(left: 12)
+                                    : const .only(left: 12, top: 2, bottom: 2),
+                              ),
+                            )
+                            .toList(),
+                      ],
+                    ),
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    ...AccountType.values
+                        .map(
+                          (e) => Builder(
+                            builder: (context) => RadioGroup<Account>(
+                              groupValue: selectAccount[e.index],
+                              onChanged: (v) {
+                                selectAccount[e.index] = v!;
+                                (context as Element).markNeedsBuild();
+                              },
+                              child: WrapRadioOptionsGroup<Account>(
+                                groupTitle: e.title,
+                                options: options,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ],
+                );
+        }
+
         return AlertDialog(
           title: Row(
             crossAxisAlignment: .start,
@@ -763,80 +907,63 @@ class LoginPageController extends GetxController
               curve: Curves.easeIn,
               alignment: .topCenter,
               duration: const Duration(milliseconds: 200),
-              child: quickSelect
-                  ? Builder(
-                      builder: (context) => RadioGroup<Account>(
-                        groupValue: selectAccount[0],
-                        onChanged: (v) {
-                          selectAccount.fillRange(0, selectAccount.length, v);
-                          (context as Element).markNeedsBuild();
-                        },
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          children: options.entries
-                              .map(
-                                (entry) => RadioWidget<Account>(
-                                  value: entry.key,
-                                  title: entry.value,
-                                  mainAxisSize: .max,
-                                  padding: PlatformUtils.isDesktop
-                                      ? const .only(left: 12)
-                                      : const .only(
-                                          left: 12,
-                                          top: 2,
-                                          bottom: 2,
-                                        ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
-                    )
-                  : Column(
-                      crossAxisAlignment: .start,
-                      children: AccountType.values
-                          .map(
-                            (e) => Builder(
-                              builder: (context) => RadioGroup<Account>(
-                                groupValue: selectAccount[e.index],
-                                onChanged: (v) {
-                                  selectAccount[e.index] = v!;
-                                  (context as Element).markNeedsBuild();
-                                },
-                                child: WrapRadioOptionsGroup<Account>(
-                                  groupTitle: e.title,
-                                  options: options,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
+              child: accountChooser(),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text('取消', style: TextStyle(color: colorScheme.outline)),
-            ),
-            TextButton(
-              onPressed: () {
-                Get.back();
-                for (final type in AccountType.values) {
-                  final index = type.index;
-                  final account = quickSelect
-                      ? selectAccount.first
-                      : selectAccount[index];
-                  if (account != Accounts.accountMode[index]) {
-                    Accounts.set(type, account);
-                  }
-                }
-              },
-              child: const Text('确定'),
-            ),
-          ],
+          actions: TvMode.enabled
+              ? null
+              : [
+                  TextButton(
+                    onPressed: Get.back,
+                    child: Text(
+                      '取消',
+                      style: TextStyle(color: colorScheme.outline),
+                    ),
+                  ),
+                  TextButton(onPressed: onConfirm, child: const Text('确定')),
+                ],
         );
       },
+    );
+  }
+}
+
+class _TvAccountRadio<T> extends StatelessWidget {
+  const _TvAccountRadio({
+    required this.value,
+    required this.title,
+    required this.groupValue,
+    required this.onChanged,
+  });
+
+  final T value;
+  final String title;
+  final T groupValue;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = value == groupValue;
+    final colorScheme = ColorScheme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onChanged(value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              size: 20,
+              color: selected ? colorScheme.primary : colorScheme.outline,
+            ),
+            const SizedBox(width: 10),
+            Text(title),
+          ],
+        ),
+      ),
     );
   }
 }

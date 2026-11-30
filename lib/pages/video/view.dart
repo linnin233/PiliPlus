@@ -1276,6 +1276,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       child = PlayerFocus(
         plPlayerController: videoDetailController.plPlayerController,
         introController: introController,
+        videoDetailController: videoDetailController,
         onSendDanmaku: videoDetailController.showShootDanmakuSheet,
         canPlay: () {
           if (videoDetailController.autoPlay) {

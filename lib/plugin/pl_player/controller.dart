@@ -424,7 +424,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   late List<double> speedList = Pref.speedList;
   late bool enableAutoLongPressSpeed = Pref.enableAutoLongPressSpeed;
-  late final showControlDuration = Pref.enableLongShowControl
+  late final showControlDuration =
+      TvMode.enabled || Pref.enableLongShowControl
       ? const Duration(seconds: 30)
       : const Duration(seconds: 3);
   // 字幕

@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_arc.dart';
+import 'package:PiliPlus/tv/tv_focus.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +19,7 @@ class ActionItem extends StatelessWidget {
     this.animation,
     this.onStartTriple,
     this.onCancelTriple,
+    this.tvPrimaryAction = false,
   }) : assert(!selectStatus || selectIcon != null),
        _isThumbsUp = onStartTriple != null;
 
@@ -31,6 +34,7 @@ class ActionItem extends StatelessWidget {
   final Animation<double>? animation;
   final VoidCallback? onStartTriple;
   final void Function([bool])? onCancelTriple;
+  final bool tvPrimaryAction;
   final bool _isThumbsUp;
 
   @override
@@ -64,26 +68,36 @@ class ActionItem extends StatelessWidget {
       child = SizedBox.square(dimension: 28, child: child);
     }
 
-    child = Material(
-      type: .transparency,
-      child: InkWell(
-        borderRadius: const .all(.circular(6)),
-        onTap: _isThumbsUp ? null : onTap,
-        onLongPress: _isThumbsUp ? null : onLongPress,
-        onSecondaryTap: PlatformUtils.isMobile || _isThumbsUp
-            ? null
-            : onLongPress,
-        onTapDown: _isThumbsUp ? (_) => onStartTriple!() : null,
-        onTapUp: _isThumbsUp ? (_) => onCancelTriple!(true) : null,
-        onTapCancel: _isThumbsUp ? onCancelTriple : null,
-        child: expand
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [child, _buildText(theme)],
-              )
-            : child,
-      ),
+    Widget ink = InkWell(
+      borderRadius: const .all(.circular(6)),
+      onTap: _isThumbsUp ? null : onTap,
+      onLongPress: _isThumbsUp ? null : onLongPress,
+      onSecondaryTap: PlatformUtils.isMobile || _isThumbsUp
+          ? null
+          : onLongPress,
+      onTapDown: _isThumbsUp ? (_) => onStartTriple!() : null,
+      onTapUp: _isThumbsUp ? (_) => onCancelTriple!(true) : null,
+      onTapCancel: _isThumbsUp ? onCancelTriple : null,
+      child: expand
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [child, _buildText(theme)],
+            )
+          : child,
     );
+    if (TvMode.enabled && (onTap != null || _isThumbsUp)) {
+      ink = TvFocusable(
+        onTap: _isThumbsUp
+            ? () {
+                onStartTriple?.call();
+                onCancelTriple?.call(true);
+              }
+            : onTap,
+        focusNode: tvPrimaryAction ? TvFocusTargets.videoAction : null,
+        child: ink,
+      );
+    }
+    child = Material(type: .transparency, child: ink);
     return expand ? Expanded(child: child) : child;
   }
 

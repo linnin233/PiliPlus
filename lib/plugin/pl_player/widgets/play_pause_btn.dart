@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/tv/tv_focus.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -49,7 +51,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final child = SizedBox(
       width: 42,
       height: 34,
       child: GestureDetector(
@@ -65,6 +67,14 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
           ),
         ),
       ),
+    );
+    if (!TvMode.enabled) {
+      return child;
+    }
+    return TvFocusable(
+      onTap: widget.plPlayerController.onDoubleTapCenter,
+      borderRadius: BorderRadius.circular(8),
+      child: child,
     );
   }
 }

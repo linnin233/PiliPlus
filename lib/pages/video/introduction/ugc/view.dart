@@ -510,6 +510,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               selectStatus: introController.hasCoin,
               semanticsLabel: '投币',
               text: !isLoading ? NumUtils.numFormat(stat!.coin) : null,
+              tvPrimaryAction: true,
             ),
           ),
           Obx(

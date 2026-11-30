@@ -312,17 +312,25 @@ class _TvFocusPainter extends CustomPainter {
 
 /// Wraps a touch-only widget (mostly raw [GestureDetector]s) so it can take
 /// part in the focus tree on TV. On phones it is a no-op.
+class TvFocusTargets {
+  static final FocusNode videoAction = FocusNode(
+    debugLabel: 'tv-video-action',
+  );
+}
+
 class TvFocusable extends StatefulWidget {
   const TvFocusable({
     super.key,
     required this.child,
     this.onTap,
+    this.focusNode,
     this.autofocus = false,
     this.borderRadius,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
   final bool autofocus;
   final BorderRadius? borderRadius;
 
@@ -340,6 +348,7 @@ class _TvFocusableState extends State<TvFocusable> {
     }
     final radius = widget.borderRadius ?? BorderRadius.circular(8);
     return FocusableActionDetector(
+      focusNode: widget.focusNode,
       autofocus: widget.autofocus,
       onShowFocusHighlight: (value) {
         if (_focused != value) {

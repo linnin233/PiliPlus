@@ -3,9 +3,12 @@ import 'dart:io' show exit, Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
+import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/tv/tv_focus.dart';
 import 'package:PiliPlus/tv/tv_mode.dart';
+import 'package:PiliPlus/tv/tv_player_menu.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -25,11 +28,13 @@ class PlayerFocus extends StatelessWidget {
     this.canPlay,
     this.onSkipSegment,
     this.onRefresh,
+    this.videoDetailController,
   });
 
   final Widget child;
   final PlPlayerController plPlayerController;
   final CommonIntroController? introController;
+  final VideoDetailController? videoDetailController;
   final VoidCallback onSendDanmaku;
   final ValueGetter<bool>? canPlay;
   final ValueGetter<bool>? onSkipSegment;
@@ -45,22 +50,32 @@ class PlayerFocus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) {
-        final handled = _handleKey(context, event, node);
-        if (handled) {
-          return KeyEventResult.handled;
-        }
-        // On TV the non-fullscreen player must not eat the arrow keys: the
-        // focus ring needs them to move between the page controls.
-        if (_shouldHandle(event.logicalKey) &&
-            !(TvMode.enabled && !isFullScreen)) {
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: child,
+    return _TvActionFocusReturn(
+      fullScreen: isFullScreen,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          final handled = _handleKey(context, event, node);
+          if (handled) {
+            return KeyEventResult.handled;
+          }
+          // On TV, DOWN opens the control bar and then moves the focus into
+          // it, so the quality / speed / fullscreen buttons can be used.
+          if (TvMode.enabled &&
+              isFullScreen &&
+              event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            return KeyEventResult.ignored;
+          }
+          // On TV the non-fullscreen player must not eat the arrow keys: the
+          // focus ring needs them to move between the page controls.
+          if (_shouldHandle(event.logicalKey) &&
+              !(TvMode.enabled && !isFullScreen)) {
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: child,
+      ),
     );
   }
 
@@ -133,6 +148,56 @@ class PlayerFocus extends StatelessWidget {
               key == LogicalKeyboardKey.arrowRight)) {
         return false;
       }
+      if (TvMode.enabled &&
+          !isFullScreen &&
+          event is KeyDownEvent &&
+          key == LogicalKeyboardKey.arrowDown &&
+          videoDetailController != null) {
+        // On TV the detail page's related-video grid wins the normal
+        // directional traversal, so put the focus directly on the action
+        // row (coin). Arrows then walk like / coin / fav / share.
+        TvFocusTargets.videoAction.requestFocus();
+        return true;
+      }
+      if (TvMode.enabled &&
+          isFullScreen &&
+          event is KeyDownEvent &&
+          key == LogicalKeyboardKey.arrowDown &&
+          videoDetailController != null) {
+        unawaited(
+          showTvPlayerMenu(
+            context,
+            plPlayerController,
+            videoDetailController!,
+            intro: introController,
+          ),
+        );
+        return true;
+      }
+      if (TvMode.enabled &&
+          isFullScreen &&
+          event is KeyDownEvent &&
+          key == LogicalKeyboardKey.arrowUp) {
+        // No D-pad volume on TV; show the control bar instead.
+        plPlayerController.controls = true;
+        return true;
+      }
+      if (isFullScreen && key == LogicalKeyboardKey.arrowDown) {
+        final wasVisible = plPlayerController.showControls.value;
+        plPlayerController.controls = true;
+        if (event is KeyDownEvent && !wasVisible) {
+          // Wait for the OSD to be rebuilt as focusable, then walk into it.
+          Future.delayed(const Duration(milliseconds: 150), () {
+            if (!context.mounted) {
+              return;
+            }
+            FocusManager.instance.primaryFocus?.focusInDirection(
+              TraversalDirection.down,
+            );
+          });
+        }
+        return false;
+      }
       if (isFullScreen && event is KeyDownEvent) {
         plPlayerController.controls = true;
       }
@@ -164,6 +229,10 @@ class PlayerFocus extends StatelessWidget {
 
     final isArrowUp = key == LogicalKeyboardKey.arrowUp;
     if (isArrowUp || key == LogicalKeyboardKey.arrowDown) {
+      if (TvMode.enabled) {
+        // TV remote volume is handled by the TV itself / player menu.
+        return true;
+      }
       _updateVolume(event, isIncrease: isArrowUp);
       return true;
     }
@@ -361,4 +430,37 @@ class PlayerFocus extends StatelessWidget {
 
     return false;
   }
+}
+
+class _TvActionFocusReturn extends StatefulWidget {
+  const _TvActionFocusReturn({
+    required this.fullScreen,
+    required this.child,
+  });
+
+  final bool fullScreen;
+  final Widget child;
+
+  @override
+  State<_TvActionFocusReturn> createState() => _TvActionFocusReturnState();
+}
+
+class _TvActionFocusReturnState extends State<_TvActionFocusReturn> {
+  late bool _wasFullScreen = widget.fullScreen;
+
+  @override
+  void didUpdateWidget(covariant _TvActionFocusReturn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_wasFullScreen && !widget.fullScreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          TvFocusTargets.videoAction.requestFocus();
+        }
+      });
+    }
+    _wasFullScreen = widget.fullScreen;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
