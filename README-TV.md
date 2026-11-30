@@ -124,12 +124,12 @@ Android：
 
 截图在 `screenshots/`：
 
-- `01-launch.png` 首页
-- `05-open-video.png` 自动全屏播放
-- `12-paused-a.png` 暂停 + 控制条
-- `63-detail-right.png` 详情页相关视频焦点
-- `93-nav3.png` 侧栏“我的”焦点
-- `94-mine.png` 我的页
+- `01-home-focus.png` 首页初始焦点（顶部 Tab）
+- `02-fullscreen.png` 自动全屏播放
+- `03-paused-osd.png` 暂停 + 控制条
+- `04-detail-focus.png` 详情页相关视频焦点
+- `05-nav-mine.png` 侧栏“我的”焦点
+- `06-mine.png` 我的页
 
 ---
 
