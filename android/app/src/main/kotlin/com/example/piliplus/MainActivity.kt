@@ -5,19 +5,24 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    private var tvChannel: MethodChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "piliplus/tv")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "isTv" -> result.success(isTvDevice())
-                    else -> result.notImplemented()
+        tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "piliplus/tv")
+            .also { channel ->
+                channel.setMethodCallHandler { call, result ->
+                    when (call.method) {
+                        "isTv" -> result.success(isTvDevice())
+                        else -> result.notImplemented()
+                    }
                 }
             }
     }
@@ -43,6 +48,22 @@ class MainActivity : AudioServiceActivity() {
         if (AndroidHelper.isFoldable) {
             AndroidHelper.ToDart.onConfigurationChanged?.run()
         }
+    }
+
+    /**
+     * Some TV firmwares do not route the remote's BACK key through
+     * Activity.onBackPressed anymore, so Flutter never receives popRoute().
+     * Dispatch it to the Flutter navigation channel explicitly.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                Log.i("PiliPlusTv", "back -> dart")
+                tvChannel?.invokeMethod("back", null)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

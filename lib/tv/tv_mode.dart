@@ -69,6 +69,7 @@ abstract final class TvMode {
         ..put(SettingBoxKey.enableAutoEnter, true)
         ..put(SettingBoxKey.keyboardControl, true)
         ..put(SettingBoxKey.horizontalScreen, true)
+        ..put(SettingBoxKey.autoUpdate, false)
         ..put(SettingBoxKey.defaultTextScale, 1.2);
       if (kDebugMode) {
         debugPrint('[TvMode] applied TV prefs');

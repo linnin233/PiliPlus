@@ -107,6 +107,15 @@ void main() async {
   }
   await TvMode.detect();
   TvMode.applyPrefs();
+  if (TvMode.enabled && Platform.isAndroid) {
+    const MethodChannel('piliplus/tv').setMethodCallHandler((call) async {
+      if (call.method == 'back') {
+        debugPrint('[TvBack] channel back');
+        _onBack();
+      }
+      return null;
+    });
+  }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
     _initDownPath(),
@@ -240,8 +249,23 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
 }
 
 void _onBack() {
+  final navigator = Get.key.currentState;
+  debugPrint(
+    '[TvBack] onBack dialog=${SmartDialog.checkExist()} canPop=${navigator?.canPop()} route=${Get.routing.route?.runtimeType}',
+  );
   if (SmartDialog.checkExist()) {
     SmartDialog.dismiss();
+    return;
+  }
+
+  if (navigator == null) {
+    return;
+  }
+  if (!navigator.canPop()) {
+    // Back on the root page of a TV app should leave the app.
+    if (TvMode.enabled) {
+      SystemNavigator.pop();
+    }
     return;
   }
 
@@ -253,10 +277,7 @@ void _onBack() {
     }
   }
 
-  final navigator = Get.key.currentState!;
-  if (navigator.canPop()) {
-    navigator.pop();
-  }
+  navigator.pop();
 }
 
 class MyApp extends StatelessWidget {

@@ -61,7 +61,8 @@ abstract final class TvFocusController {
         context.findAncestorWidgetOfExactType<BottomNavigationBar>() != null) {
       return 0;
     }
-    if (context.findAncestorWidgetOfExactType<Tab>() != null) {
+    if (context.findAncestorWidgetOfExactType<Tab>() != null ||
+        context.findAncestorWidgetOfExactType<TabBar>() != null) {
       return 1;
     }
     return 2;

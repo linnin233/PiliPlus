@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
@@ -234,7 +235,79 @@ class _MainAppState extends PopScopeState<MainApp>
     return bottomNav;
   }
 
+  /// TV side bar: the stock NavigationRail only keeps the selected
+  /// destination focusable, so a D-pad could not reach "动态" / "我的".
+  /// This is a plain list of focusable InkWells instead.
+  Widget _tvSideBar() {
+    final bars = _mainController.navigationBars;
+    return Container(
+      width: 92,
+      margin: EdgeInsets.only(top: _padding.top),
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+          const SizedBox(height: 4),
+          msgBadge(_mainController),
+          const SizedBox(height: 16),
+          Obx(() {
+            final selected = _mainController.selectedIndex.value;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < bars.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 4,
+                      horizontal: 6,
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _mainController.setIndex(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 76,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: i == selected
+                              ? _colorScheme.secondaryContainer
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildIcon(
+                              type: bars[i],
+                              selected: i == selected,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              bars[i].label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: i == selected
+                                    ? _colorScheme.onSecondaryContainer
+                                    : _colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   Widget _sideBar() {
+    if (TvMode.enabled) {
+      return _tvSideBar();
+    }
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
         return Padding(

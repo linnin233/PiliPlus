@@ -1,11 +1,15 @@
 # PiliPlus TV / 遥控器模式
 
-基于上游 **PiliPlus 2.2.1**（commit `217fb54`，GPL-3.0）的 TV 适配 fork。
-只在 `MediaQuery.navigationMode == directional` / Android TV 检测为真时生效；
-手机端（`TvMode.enabled == false`）完全走原来的触屏逻辑。
+基于上游 **PiliPlus 2.2.1**（commit `217fb54`，GPL-3.0）的 TV 适配 fork：
 
-本次交付的 APK 在编译时加了 `--dart-define=TV_MODE=1`，因此**强制开启 TV 模式**，
-不依赖电视厂商是否正确上报 `UI_MODE_TYPE_TELEVISION`。
+- 分支：`tv-remote`
+- 仓库：<https://github.com/linnin233/PiliPlus/tree/tv-remote>
+
+只在 Android TV / 遥控器环境生效；手机端（`TvMode.enabled == false`）完全走原来的触屏逻辑。
+本次交付的 APK 编译时加了 `--dart-define=TV_MODE=1`，因此**强制开启 TV 模式**，
+不依赖电视厂商是否正确上报 `UI_MODE_TYPE_TELEVISION`（实测这台小米电视三项检测都命中）。
+
+已在 **小米电视 MiTV-MTSU0 / Android 14 / 1920x1080** 上实机验证。
 
 ---
 
@@ -14,13 +18,14 @@
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
 | `PiliPlus-TV-2.2.1-arm64-v8a.apk` | `com.example.piliplus` | 正式替换原 PiliPlus。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-2.2.1-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，专门用来在电视上先验证。电视桌面显示为 **PiliPlus dev**。 |
+| `PiliPlus-TV-2.2.1-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；本次就是用它做的实机验证。 |
 
 安装（电视已授权 ADB 时）：
 
 ```powershell
 adb connect 192.168.31.193:5555
 adb install -r .\PiliPlus-TV-2.2.1-dev-arm64-v8a.apk
+
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
 adb install .\PiliPlus-TV-2.2.1-arm64-v8a.apk
@@ -30,31 +35,33 @@ adb install .\PiliPlus-TV-2.2.1-arm64-v8a.apk
 
 ---
 
-## 2. 遥控器键位
+## 2. 遥控器键位（实测）
 
 ### 首页 / 我的 / 列表页
 
 | 按键 | 行为 |
 | --- | --- |
-| 方向键 | 在可聚焦控件之间移动；列表/网格会自动滚动到当前焦点 |
-| OK（DPAD_CENTER） | 打开当前高亮的视频 / 进入当前菜单项 |
-| 返回 | 返回上一页；在首页再按一次退出（沿用原 App 逻辑） |
+| 方向键 | 在可聚焦控件之间移动；列表/网格自动滚动到当前焦点 |
+| OK（DPAD_CENTER） | 打开当前高亮的视频 / 进入当前菜单项 / 切换顶部 Tab |
+| 返回 | 返回上一页；在视频全屏时先收起控制条、再退出全屏；在首页根页面退出 App |
+| 左（从内容区） | 进入左侧主菜单；上下切换 **首页 / 动态 / 我的**，OK 进入 |
+| 下（从顶部 Tab） | 进入当前 Tab 下的视频网格 |
 
-首次进入页面时如果还没有焦点，**第一次按方向键或 OK 会先把焦点环放到第一个可操作项**，
-不会出现“按了没反应”的情况。
+首次进入页面时如果还没有焦点，**第一次按方向键或 OK 会先把焦点环放到第一个可操作项**；
+首页默认落在顶部 Tab（“直播”），左键进主菜单，下键进内容。
 
-### 播放页（自动进入全屏）
+### 播放页（打开视频后自动全屏）
 
 | 按键 | 行为 |
 | --- | --- |
 | OK | 暂停 / 继续播放（同时显示控制条） |
 | 左 / 右 | 后退 / 前进 10 秒；长按连续快退/快进 |
 | 上 / 下 | 音量 + / - |
-| 返回 | 第一次收起控制条；再按退出全屏；再按返回视频详情页 |
-| 媒体键 PLAY_PAUSE | 暂停 / 继续（部分遥控器有） |
+| 返回 | 第一次收起控制条；再按退出全屏；再按返回视频详情页；详情页再按回首页 |
+| 媒体键 PLAY_PAUSE | 暂停 / 继续 |
 
 打开视频后默认自动播放并自动进入全屏（TV 模式下写入了 `autoPlayEnable=true`、
-`enableAutoEnter=true` 两个默认设置；之后可以在设置里改回来）。
+`enableAutoEnter=true`；同时关闭了自动检查更新，避免启动时弹“发现新版本”挡住界面）。
 
 ---
 
@@ -64,49 +71,65 @@ adb install .\PiliPlus-TV-2.2.1-arm64-v8a.apk
 
 - `tv_mode.dart`：TV 检测。Android 原生 `piliplus/tv` 通道返回
   `UI_MODE_TYPE_TELEVISION` / `FEATURE_LEANBACK` / `无触摸屏 + DPAD` 三者之一；
-  也支持 `--dart-define=TV_MODE=1` 强制开启。
+  也支持 `--dart-define=TV_MODE=1` 强制开启。TV 模式下写入
+  `autoPlayEnable`、`enableAutoEnter`、`keyboardControl`、`horizontalScreen=true`、
+  `autoUpdate=false`、文字缩放 1.2。
 - `tv_focus.dart`：
   - `TvFocusController`：页面第一次按键时把焦点放到当前路由第一个可用控件；
     路由切换后自动重新找焦点。优先级：底部导航 → TabBar → 其他。
   - `TvFocusRing`：在 App 最上层画一个跟随 `primaryFocus` 的描边，
-    这样所有现有 `InkWell` / `IconButton` 不用逐个改就有明显的高亮框。
-  - `TvFocusable`：把原来纯 `GestureDetector` 的卡片（我的页的收藏/历史/稍后/订阅）
-    包成可聚焦、可按 OK 触发。
+    所有现有 `InkWell` / `IconButton` 不用逐个改就有明显的高亮框。
+  - `TvFocusable`：把原来纯 `GestureDetector` 的卡片（我的页的收藏/历史/稍后/订阅、
+    用户信息）包成可聚焦、可按 OK 触发。
 - `tv_app_shell.dart`：在 `MaterialApp.builder` 注入
   `navigationMode: directional`、媒体键处理、焦点环和首次按键处理器。
+
+主界面：
+
+- `lib/pages/main/view.dart` 新增 TV 专用左侧栏。原生 `NavigationRail` 只让当前选中项可聚焦，
+  实测方向键无法到达“动态/我的”，所以 TV 模式换成一组可聚焦的 `InkWell`（首页/动态/我的）。
 
 播放器：
 
 - `PlayerFocus` 增加 `select`（Android 的 DPAD_CENTER 在 Flutter 里是
   `LogicalKeyboardKey.select`，不是 `enter`）→ `onDoubleTapCenter()` 暂停/继续。
-- TV 非全屏时不再吞掉方向键，方向键用于在详情页按钮之间移动；
+- TV 非全屏时不再吞掉方向键，方向键用于在详情页按钮/相关视频之间移动；
   全屏时才用左右 seek、上下音量。
 - `onPopInvokedWithResult` 在 TV 下先关控制条，再退全屏。
 
 Android：
 
 - `MainActivity.kt` 增加 `piliplus/tv` MethodChannel，用
-  `UiModeManager`、`FEATURE_LEANBACK`、`FEATURE_TOUCHSCREEN` + `navigation == DPAD`
-  判断电视。
+  `UiModeManager`、`FEATURE_LEANBACK`、`FEATURE_TOUCHSCREEN` + `navigation == DPAD` 判断电视。
+- 小米电视的遥控器返回键不走 `Activity.onBackPressed`（实测 Flutter 完全收不到 popRoute），
+  改为在 `dispatchKeyEvent` 拦截 `KEYCODE_BACK`，通过 MethodChannel 调 Dart 的 `_onBack()`。
+  这样全屏、详情页、首页根页面的返回都能正确工作。
 
 ---
 
-## 4. 验证方法（ADB）
+## 4. 验证结果（本机实测）
 
-```powershell
-$adb = "D:\tvdev\android-sdk\platform-tools\adb.exe"
-& $adb connect 192.168.31.193:5555
-& $adb shell am start -n com.example.piliplus.dev/com.example.piliplus.MainActivity
-# 等 5 秒
-& $adb exec-out screencap -p > shot1.png
+| 项目 | 结果 |
+| --- | --- |
+| 安装 / 启动 | ✅ `com.example.piliplus.dev` 与原版共存 |
+| 首页焦点 | ✅ 初始焦点在“直播”Tab，蓝色焦点框可见 |
+| 方向键 / OK | ✅ 卡片高亮移动，OK 打开视频 |
+| 自动全屏 | ✅ 打开视频直接全屏播放，弹幕正常 |
+| OK 暂停 | ✅ 暂停后视频区域两帧逐像素一致（`diff = 0.0`） |
+| OK 继续 | ✅ 恢复播放，两帧画面不同 |
+| 左右 seek | ✅ 画面跳转，长按连续快进 |
+| 返回 | ✅ 全屏 → 详情页 → 首页 → 退出到电视桌面 |
+| 我的页 | ✅ 侧栏“我的”可聚焦，进入后“离线缓存/观看记录/我的订阅/稍后再看”可高亮 |
+| 视频库 | ✅ 1080P、弹幕、相关视频、UP 主信息正常显示 |
 
-# 按一次 DOWN，再截图；两张 MD5 不同说明焦点动了
-& $adb shell input keyevent 20
-& $adb exec-out screencap -p > shot2.png
-Get-FileHash shot1.png,shot2.png -Algorithm MD5
-```
+截图在 `screenshots/`：
 
-播放页判断暂停：间隔 2 秒截两张图，MD5 相同 = 画面静止 = 暂停成功。
+- `01-launch.png` 首页
+- `05-open-video.png` 自动全屏播放
+- `12-paused-a.png` 暂停 + 控制条
+- `63-detail-right.png` 详情页相关视频焦点
+- `93-nav3.png` 侧栏“我的”焦点
+- `94-mine.png` 我的页
 
 ---
 
@@ -123,7 +146,7 @@ Get-FileHash shot1.png,shot2.png -Algorithm MD5
 
 ## 6. 重新编译
 
-环境：Windows、Flutter **3.47.9**（`.fvmrc`）、JDK 17、Android SDK Platform 36/37、
+环境：Windows、Flutter **3.47.9**（`.fvmrc`）、JDK 17、Android SDK Platform 36、
 NDK `28.2.13676358`。
 
 上游仓库依赖对 Flutter 框架和 `material_ui` 包打了 patch，必须先执行：
@@ -147,6 +170,13 @@ flutter build apk --release --target-platform android-arm64 --split-per-abi `
 如果只想给手机编译原版行为，去掉 `--dart-define=TV_MODE=1` 即可（电视靠原生检测，
 检测不到时不会进入 TV 模式）。
 
+本机构建额外做了这些环境适配（不属于功能提交）：
+
+- `compileSdk/targetSdk 37 → 36`：本机只装了 `platforms;android-37.0`，AGP 9.1 只认 `android-37`。
+- Google Maven 走 `dl.google.com` / 阿里云镜像（本机无法访问 `maven.google.com`）。
+- `pubspec_overrides.yaml` 把 git 依赖指到本地浅克隆（本机 GitHub clone 不稳定）。
+- `kotlin.incremental=false` + `kotlin.compiler.execution.strategy=in-process`（Windows 下 Kotlin 增量缓存会锁文件）。
+
 ---
 
 ## 7. 改动文件
@@ -155,16 +185,9 @@ flutter build apk --release --target-platform android-arm64 --split-per-abi `
 - `lib/tv/tv_mode.dart`（新增）
 - `lib/tv/tv_focus.dart`（新增）
 - `lib/tv/tv_app_shell.dart`（新增）
+- `lib/pages/main/view.dart`
 - `lib/pages/video/widgets/player_focus.dart`
 - `lib/plugin/pl_player/controller.dart`
 - `lib/pages/mine/view.dart`
 - `lib/pages/mine/widgets/{fav_item,history_item,later_item,sub_item}.dart`
 - `android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt`
-
-构建环境的本地适配（不进入功能提交）：
-
-- `android/app/build.gradle.kts`：`compileSdk/targetSdk 37 → 36`（本机只装了
-  `platforms;android-37.0`，AGP 9.1 只认 `android-37`；36 与 PiliPlus 其余插件兼容）。
-- `android/settings.gradle.kts`、`android/build.gradle.kts`：Google Maven 走
-  `dl.google.com` / 阿里云镜像（本机无法访问 `maven.google.com`）。
-- `pubspec_overrides.yaml`：把 git 依赖指到本地浅克隆（本机 GitHub clone 不稳定）。
