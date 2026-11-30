@@ -18,6 +18,7 @@ import 'package:PiliPlus/pages/mine/widgets/fav_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/history_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
+import 'package:PiliPlus/tv/tv_focus.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -254,128 +255,135 @@ class _MediaPageState extends CommonPageState<MinePage>
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            behavior: .opaque,
+          TvFocusable(
             onTap: controller.onLogin,
-            onLongPress: () {
-              Feedback.forLongPress(context);
-              controller.onLogin(true);
-            },
-            onSecondaryTap: PlatformUtils.isMobile
-                ? null
-                : () => controller.onLogin(true),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                const SizedBox(width: 20),
-                userInfo.face != null
-                    ? Stack(
-                        clipBehavior: .none,
-                        children: [
-                          NetworkImgLayer(
-                            src: userInfo.face,
-                            type: .avatar,
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            child: GestureDetector(
+              behavior: .opaque,
+              onTap: controller.onLogin,
+              onLongPress: () {
+                Feedback.forLongPress(context);
+                controller.onLogin(true);
+              },
+              onSecondaryTap: PlatformUtils.isMobile
+                  ? null
+                  : () => controller.onLogin(true),
+              child: Row(
+                mainAxisSize: .min,
+                children: [
+                  const SizedBox(width: 20),
+                  userInfo.face != null
+                      ? Stack(
+                          clipBehavior: .none,
+                          children: [
+                            NetworkImgLayer(
+                              src: userInfo.face,
+                              type: .avatar,
+                              width: 55,
+                              height: 55,
+                            ),
+                            if (isVip)
+                              Positioned(
+                                right: -1,
+                                bottom: -2,
+                                child: SvgPicture.asset(
+                                  Assets.vipIcon,
+                                  height: 19,
+                                  semanticsLabel: "大会员",
+                                ),
+                              ),
+                          ],
+                        )
+                      : ClipOval(
+                          child: Image.asset(
                             width: 55,
                             height: 55,
+                            cacheHeight: 55.cacheSize(context),
+                            Assets.avatarPlaceHolder,
+                            semanticLabel: "默认头像",
                           ),
-                          if (isVip)
-                            Positioned(
-                              right: -1,
-                              bottom: -2,
-                              child: SvgPicture.asset(
-                                Assets.vipIcon,
-                                height: 19,
-                                semanticsLabel: "大会员",
-                              ),
-                            ),
-                        ],
-                      )
-                    : ClipOval(
-                        child: Image.asset(
-                          width: 55,
-                          height: 55,
-                          cacheHeight: 55.cacheSize(context),
-                          Assets.avatarPlaceHolder,
-                          semanticLabel: "默认头像",
                         ),
-                      ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: .min,
-                    mainAxisAlignment: .center,
-                    crossAxisAlignment: .start,
-                    children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              userInfo.uname ?? '点击登录',
-                              style: theme.textTheme.titleMedium!.copyWith(
-                                height: 1,
-                                color: isVip && userInfo.vipType == 2
-                                    ? theme.colorScheme.vipColor
-                                    : null,
-                              ),
-                              maxLines: 1,
-                              overflow: .ellipsis,
-                            ),
-                          ),
-                          BiliUtils.levelPicture(
-                            levelInfo?.currentLevel ?? 0,
-                            isSeniorMember: userInfo.isSeniorMember == 1,
-                            height: 10,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text.rich(
-                        TextSpan(
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: .min,
+                      mainAxisAlignment: .center,
+                      crossAxisAlignment: .start,
+                      children: [
+                        Row(
+                          spacing: 6,
                           children: [
-                            TextSpan(
-                              text: '硬币 ',
-                              style: coinLabelStyle,
+                            Flexible(
+                              child: Text(
+                                userInfo.uname ?? '点击登录',
+                                style: theme.textTheme.titleMedium!.copyWith(
+                                  height: 1,
+                                  color: isVip && userInfo.vipType == 2
+                                      ? theme.colorScheme.vipColor
+                                      : null,
+                                ),
+                                maxLines: 1,
+                                overflow: .ellipsis,
+                              ),
                             ),
-                            TextSpan(
-                              text: userInfo.money?.toString() ?? '-',
-                              style: coinValStyle,
-                            ),
-                            TextSpan(
-                              text: "      经验 ",
-                              style: coinLabelStyle,
-                            ),
-                            TextSpan(
-                              text: levelInfo?.currentExp?.toString() ?? '-',
-                              style: coinValStyle,
-                            ),
-                            TextSpan(
-                              text: "/${levelInfo?.nextExp ?? '-'}",
-                              style: coinLabelStyle,
+                            BiliUtils.levelPicture(
+                              levelInfo?.currentLevel ?? 0,
+                              isSeniorMember: userInfo.isSeniorMember == 1,
+                              height: 10,
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 225),
-                        child: LinearProgressIndicator(
-                          minHeight: 2.25,
-                          value: hasLevel
-                              ? levelInfo.currentExp! / levelInfo.nextExp!
-                              : 0,
-                          backgroundColor: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
+                        const SizedBox(height: 8),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '硬币 ',
+                                style: coinLabelStyle,
+                              ),
+                              TextSpan(
+                                text: userInfo.money?.toString() ?? '-',
+                                style: coinValStyle,
+                              ),
+                              TextSpan(
+                                text: "      经验 ",
+                                style: coinLabelStyle,
+                              ),
+                              TextSpan(
+                                text: levelInfo?.currentExp?.toString() ?? '-',
+                                style: coinValStyle,
+                              ),
+                              TextSpan(
+                                text: "/${levelInfo?.nextExp ?? '-'}",
+                                style: coinLabelStyle,
+                              ),
+                            ],
                           ),
-                          valueColor: AlwaysStoppedAnimation<Color>(secondary),
-                          stopIndicatorColor: Colors.transparent,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 225),
+                          child: LinearProgressIndicator(
+                            minHeight: 2.25,
+                            value: hasLevel
+                                ? levelInfo.currentExp! / levelInfo.nextExp!
+                                : 0,
+                            backgroundColor: theme.colorScheme.outline
+                                .withValues(
+                                  alpha: 0.4,
+                                ),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              secondary,
+                            ),
+                            stopIndicatorColor: Colors.transparent,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 20),
-              ],
+                  const SizedBox(width: 20),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 10),

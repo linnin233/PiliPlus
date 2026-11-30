@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -47,8 +48,14 @@ class PlayerFocus extends StatelessWidget {
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        final handled = _handleKey(context, event);
-        if (handled || _shouldHandle(event.logicalKey)) {
+        final handled = _handleKey(context, event, node);
+        if (handled) {
+          return KeyEventResult.handled;
+        }
+        // On TV the non-fullscreen player must not eat the arrow keys: the
+        // focus ring needs them to move between the page controls.
+        if (_shouldHandle(event.logicalKey) &&
+            !(TvMode.enabled && !isFullScreen)) {
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -98,8 +105,38 @@ class PlayerFocus extends StatelessWidget {
     }
   }
 
-  bool _handleKey(BuildContext context, KeyEvent event) {
+  bool _handleKey(BuildContext context, KeyEvent event, FocusNode node) {
     final key = event.logicalKey;
+
+    if (TvMode.enabled) {
+      // OK / center button on a TV remote. It has to be handled here because
+      // Flutter reports KEYCODE_DPAD_CENTER as `select`, not `enter`.
+      final isSelect =
+          key == LogicalKeyboardKey.select ||
+          key == LogicalKeyboardKey.gameButtonA;
+      final isMediaToggle = key == LogicalKeyboardKey.mediaPlayPause;
+      if ((isSelect || isMediaToggle) && event is KeyDownEvent) {
+        if (node == FocusManager.instance.primaryFocus) {
+          if (hasPlayer) {
+            unawaited(plPlayerController.onDoubleTapCenter());
+            plPlayerController.controls = true;
+          }
+          return true;
+        }
+      }
+      // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
+      // related videos). Only the fullscreen player consumes the arrows.
+      if (!isFullScreen &&
+          (key == LogicalKeyboardKey.arrowUp ||
+              key == LogicalKeyboardKey.arrowDown ||
+              key == LogicalKeyboardKey.arrowLeft ||
+              key == LogicalKeyboardKey.arrowRight)) {
+        return false;
+      }
+      if (isFullScreen && event is KeyDownEvent) {
+        plPlayerController.controls = true;
+      }
+    }
 
     final isKeyQ = key == LogicalKeyboardKey.keyQ;
     if (isKeyQ || key == LogicalKeyboardKey.keyR) {
