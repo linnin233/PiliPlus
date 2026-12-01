@@ -43,6 +43,7 @@ import 'package:PiliPlus/pages/video/member/view.dart';
 import 'package:PiliPlus/pages/video/related/view.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/view.dart';
+import 'package:PiliPlus/pages/video/tv_player_overlay.dart';
 import 'package:PiliPlus/pages/video/view_point/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
@@ -152,6 +153,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoRelatedKey = GlobalKey();
   final videoIntroKey = GlobalKey();
 
+  // TV 播放页：画面铺满，所有信息和按钮都收在按菜单键唤起的蒙版里。
+  final ValueNotifier<bool> _tvMenuOpen = ValueNotifier(false);
+  final FocusNode _tvPlayerFocusNode = FocusNode(
+    debugLabel: 'tv-video-player',
+  );
+  final FocusNode _tvMenuFocusNode = FocusNode(debugLabel: 'tv-video-menu');
+
   @override
   void initState() {
     super.initState();
@@ -176,11 +184,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoSourceInit();
 
     addObserverMobile(this);
+
+    if (TvMode.enabled) {
+      TvMode.backHandler = _handleTvBack;
+    }
   }
 
   // 获取视频资源，初始化播放器
   void videoSourceInit() {
-    videoDetailController.queryVideoUrl(autoFullScreenFlag: true);
+    // TV 版不再自动进入全屏，画面由播放页自己铺满。
+    videoDetailController.queryVideoUrl(
+      autoFullScreenFlag: !TvMode.enabled,
+    );
     if (videoDetailController.autoPlay) {
       plPlayerController = videoDetailController.plPlayerController;
       plPlayerController!
@@ -328,14 +343,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
     if (plPlayerController.preInitPlayer) {
-      if (plPlayerController.autoEnterFullScreen) {
+      if (plPlayerController.autoEnterFullScreen && !TvMode.enabled) {
         plPlayerController.triggerFullScreen();
       }
       return plPlayerController.play();
     } else {
       return videoDetailController.playerInit(
         autoplay: true,
-        autoFullScreenFlag: true,
+        autoFullScreenFlag: !TvMode.enabled,
       );
     }
   }
@@ -375,7 +390,62 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
     removeObserverMobile(this);
 
+    if (TvMode.enabled) {
+      if (TvMode.backHandler == _handleTvBack) {
+        TvMode.backHandler = null;
+      }
+      _tvMenuOpen.dispose();
+      _tvPlayerFocusNode.dispose();
+      _tvMenuFocusNode.dispose();
+    }
+
     super.dispose();
+  }
+
+  void _openTvMenu() {
+    if (_tvMenuOpen.value) {
+      return;
+    }
+    _tvPlayerFocusNode.canRequestFocus = false;
+    _tvMenuOpen.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _tvMenuOpen.value) {
+        _tvMenuFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _closeTvMenu() {
+    if (!_tvMenuOpen.value) {
+      return;
+    }
+    _tvMenuOpen.value = false;
+    _tvPlayerFocusNode.canRequestFocus = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_tvMenuOpen.value) {
+        _tvPlayerFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _toggleTvMenu() {
+    if (_tvMenuOpen.value) {
+      _closeTvMenu();
+    } else {
+      _openTvMenu();
+    }
+  }
+
+  bool _handleTvBack() {
+    if (!_tvMenuOpen.value) {
+      return false;
+    }
+    // 蒙版上打开清晰度/更多设置等对话框时，返回键应该先关对话框。
+    if (mounted && ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    _closeTvMenu();
+    return true;
   }
 
   @override
@@ -416,6 +486,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     isShowing = true;
+
+    if (TvMode.enabled) {
+      // 从子页面返回后重新接管返回键，否则蒙版打开时返回会直接退出播放页。
+      TvMode.backHandler = _handleTvBack;
+    }
 
     addObserverMobile(this);
 
@@ -606,8 +681,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       controller: videoDetailController.tabCtr,
                       children: [
                         videoIntro(isHorizontal: false, needCtr: false),
-                        if (_showReplyTab)
-                          videoReplyPanel(isNested: true),
+                        if (_showReplyTab) videoReplyPanel(isNested: true),
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -880,8 +954,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           child: tabBarView(
                             controller: videoDetailController.tabCtr,
                             children: [
-                              if (_showReplyTab)
-                                videoReplyPanel(),
+                              if (_showReplyTab) videoReplyPanel(),
                               if (_shouldShowSeasonPanel) seasonPanel,
                             ],
                           ),
@@ -1234,13 +1307,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               plPlayerController: plPlayerController!,
               videoDetailController: videoDetailController,
               introController: introController,
-              headerControl: HeaderControl(
-                key: videoDetailController.headerCtrKey,
-                isPortrait: isPortrait,
-                controller: videoDetailController.plPlayerController,
-                videoDetailCtr: videoDetailController,
-                heroTag: heroTag,
-              ),
+              tvCompact: TvMode.enabled,
+              headerControl: TvMode.enabled
+                  ? const SizedBox.shrink()
+                  : HeaderControl(
+                      key: videoDetailController.headerCtrKey,
+                      isPortrait: isPortrait,
+                      controller: videoDetailController.plPlayerController,
+                      videoDetailCtr: videoDetailController,
+                      heroTag: heroTag,
+                    ),
               danmuWidget: isPipMode && pipNoDanmaku
                   ? null
                   : Obx(
@@ -1270,8 +1346,35 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   Widget build(BuildContext context) {
+    final plPlayerController = videoDetailController.plPlayerController;
+    if (TvMode.enabled && !plPlayerController.isPipMode) {
+      Widget tvChild = _buildTvPlayerPage();
+      tvChild = PlayerFocus(
+        plPlayerController: plPlayerController,
+        introController: introController,
+        videoDetailController: videoDetailController,
+        onSendDanmaku: videoDetailController.showShootDanmakuSheet,
+        canPlay: () {
+          if (videoDetailController.autoPlay) {
+            return true;
+          }
+          handlePlay();
+          return false;
+        },
+        onSkipSegment: videoDetailController.onSkipSegment,
+        tvPlayerPage: true,
+        focusNode: _tvPlayerFocusNode,
+        tvMenuOpen: () => _tvMenuOpen.value,
+        onToggleTvMenu: _toggleTvMenu,
+        child: tvChild,
+      );
+      return plPlayerController.darkVideoPage
+          ? Theme(data: theme, child: tvChild)
+          : tvChild;
+    }
+
     Widget child;
-    if (videoDetailController.plPlayerController.isPipMode) {
+    if (plPlayerController.isPipMode) {
       child = plPlayer(width: maxWidth, height: maxHeight, isPipMode: true);
     } else if (!videoDetailController.horizontalScreen) {
       child = childWhenDisabled;
@@ -1282,9 +1385,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     } else {
       child = childWhenDisabledAlmostSquare;
     }
-    if (videoDetailController.plPlayerController.keyboardControl) {
+    if (plPlayerController.keyboardControl) {
       child = PlayerFocus(
-        plPlayerController: videoDetailController.plPlayerController,
+        plPlayerController: plPlayerController,
         introController: introController,
         videoDetailController: videoDetailController,
         onSendDanmaku: videoDetailController.showShootDanmakuSheet,
@@ -1299,9 +1402,37 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return videoDetailController.plPlayerController.darkVideoPage
+    return plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
         : child;
+  }
+
+  Widget _buildTvPlayerPage() {
+    return SizedBox.expand(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          videoPlayer(width: maxWidth, height: maxHeight),
+          ValueListenableBuilder<bool>(
+            valueListenable: _tvMenuOpen,
+            builder: (context, open, _) {
+              if (!open) {
+                return const SizedBox.shrink();
+              }
+              return TvPlayerOverlay(
+                player: videoDetailController.plPlayerController,
+                detail: videoDetailController,
+                intro: introController,
+                heroTag: heroTag,
+                firstFocusNode: _tvMenuFocusNode,
+                onClose: _closeTvMenu,
+                showRelated: videoDetailController.isUgc,
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget buildTabBar({
@@ -1501,7 +1632,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           }
           return const SizedBox.shrink();
         }),
-        manualPlayerWidget(height),
+        if (!TvMode.enabled) manualPlayerWidget(height),
 
         if (videoDetailController.plPlayerController.enableBlock ||
             videoDetailController.continuePlayingPart)

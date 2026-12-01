@@ -29,6 +29,10 @@ class PlayerFocus extends StatelessWidget {
     this.onSkipSegment,
     this.onRefresh,
     this.videoDetailController,
+    this.tvPlayerPage = false,
+    this.focusNode,
+    this.tvMenuOpen,
+    this.onToggleTvMenu,
   });
 
   final Widget child;
@@ -39,6 +43,12 @@ class PlayerFocus extends StatelessWidget {
   final ValueGetter<bool>? canPlay;
   final ValueGetter<bool>? onSkipSegment;
   final VoidCallback? onRefresh;
+
+  /// TV 播放页：画面铺满但不进入全屏状态，控制全部交给悬浮蒙版。
+  final bool tvPlayerPage;
+  final FocusNode? focusNode;
+  final ValueGetter<bool>? tvMenuOpen;
+  final VoidCallback? onToggleTvMenu;
 
   static bool _shouldHandle(LogicalKeyboardKey logicalKey) {
     return logicalKey == LogicalKeyboardKey.tab ||
@@ -54,6 +64,7 @@ class PlayerFocus extends StatelessWidget {
       fullScreen: isFullScreen,
       child: Focus(
         autofocus: true,
+        focusNode: focusNode,
         onKeyEvent: (node, event) {
           final handled = _handleKey(context, event, node);
           if (handled) {
@@ -124,6 +135,10 @@ class PlayerFocus extends StatelessWidget {
     final key = event.logicalKey;
 
     if (TvMode.enabled) {
+      // 蒙版打开时，方向键、OK 和空格都归蒙版自己处理，这里不能再抢。
+      if (tvMenuOpen?.call() ?? false) {
+        return false;
+      }
       // OK / center button on a TV remote. It has to be handled here because
       // Flutter reports KEYCODE_DPAD_CENTER as `select`, not `enter`.
       final isSelect =
@@ -137,12 +152,22 @@ class PlayerFocus extends StatelessWidget {
           if (hasPlayer) {
             unawaited(plPlayerController.onDoubleTapCenter());
             plPlayerController.controls = true;
+          } else {
+            canPlay?.call();
+            plPlayerController.controls = true;
           }
           return true;
         }
       }
-      // Space is the TV remote's MENU key: open the playback settings dialog.
-      if (key == LogicalKeyboardKey.space && event is KeyDownEvent) {
+      // Space is the TV remote's MENU key: open the player overlay. 部分电视
+      // 遥控器会把三横键发成 KEYCODE_MENU，这里一并接住。
+      if ((key == LogicalKeyboardKey.space ||
+              key == LogicalKeyboardKey.contextMenu) &&
+          event is KeyDownEvent) {
+        if (onToggleTvMenu != null) {
+          onToggleTvMenu!();
+          return true;
+        }
         final detail = videoDetailController;
         if (detail != null) {
           unawaited(
@@ -164,9 +189,7 @@ class PlayerFocus extends StatelessWidget {
           key == LogicalKeyboardKey.arrowDown ||
           key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight;
-      if (isFullScreen &&
-          isArrow &&
-          plPlayerController.showControls.value) {
+      if (isFullScreen && isArrow && plPlayerController.showControls.value) {
         if (event is KeyDownEvent) {
           plPlayerController.controls = true; // 重置自动隐藏计时
           FocusManager.instance.primaryFocus?.focusInDirection(
@@ -198,53 +221,63 @@ class PlayerFocus extends StatelessWidget {
         }
         return true;
       }
-      // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
-      // related videos). Only the fullscreen player consumes the arrows.
-      if (!isFullScreen &&
-          (key == LogicalKeyboardKey.arrowUp ||
-              key == LogicalKeyboardKey.arrowDown ||
-              key == LogicalKeyboardKey.arrowLeft ||
-              key == LogicalKeyboardKey.arrowRight)) {
-        return false;
-      }
-      if (TvMode.enabled &&
-          !isFullScreen &&
-          event is KeyDownEvent &&
-          key == LogicalKeyboardKey.arrowDown &&
-          videoDetailController != null) {
-        // On TV the detail page's related-video grid wins the normal
-        // directional traversal, so put the focus directly on the action
-        // row (coin). Arrows then walk like / coin / fav / share.
-        TvFocusTargets.videoAction.requestFocus();
-        return true;
-      }
-      if (TvMode.enabled &&
-          isFullScreen &&
-          event is KeyDownEvent &&
-          (key == LogicalKeyboardKey.arrowDown ||
-              key == LogicalKeyboardKey.arrowUp)) {
-        // 全屏时用上/下键唤出控制条；播放设置菜单走 Space。
-        plPlayerController.controls = true;
-        return true;
-      }
-      if (isFullScreen && key == LogicalKeyboardKey.arrowDown) {
-        final wasVisible = plPlayerController.showControls.value;
-        plPlayerController.controls = true;
-        if (event is KeyDownEvent && !wasVisible) {
-          // Wait for the OSD to be rebuilt as focusable, then walk into it.
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (!context.mounted) {
-              return;
-            }
-            FocusManager.instance.primaryFocus?.focusInDirection(
-              TraversalDirection.down,
-            );
-          });
+      if (tvPlayerPage) {
+        // 画面铺满但未进入全屏：上下键唤出蒙版，左右键留给下面的 seek 逻辑。
+        if (event is KeyDownEvent &&
+            (key == LogicalKeyboardKey.arrowUp ||
+                key == LogicalKeyboardKey.arrowDown)) {
+          onToggleTvMenu?.call();
+          return true;
         }
-        return false;
-      }
-      if (isFullScreen && event is KeyDownEvent) {
-        plPlayerController.controls = true;
+      } else {
+        // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
+        // related videos). Only the fullscreen player consumes the arrows.
+        if (!isFullScreen &&
+            (key == LogicalKeyboardKey.arrowUp ||
+                key == LogicalKeyboardKey.arrowDown ||
+                key == LogicalKeyboardKey.arrowLeft ||
+                key == LogicalKeyboardKey.arrowRight)) {
+          return false;
+        }
+        if (TvMode.enabled &&
+            !isFullScreen &&
+            event is KeyDownEvent &&
+            key == LogicalKeyboardKey.arrowDown &&
+            videoDetailController != null) {
+          // On TV the detail page's related-video grid wins the normal
+          // directional traversal, so put the focus directly on the action
+          // row (coin). Arrows then walk like / coin / fav / share.
+          TvFocusTargets.videoAction.requestFocus();
+          return true;
+        }
+        if (TvMode.enabled &&
+            isFullScreen &&
+            event is KeyDownEvent &&
+            (key == LogicalKeyboardKey.arrowDown ||
+                key == LogicalKeyboardKey.arrowUp)) {
+          // 全屏时用上/下键唤出控制条；播放设置菜单走 Space。
+          plPlayerController.controls = true;
+          return true;
+        }
+        if (isFullScreen && key == LogicalKeyboardKey.arrowDown) {
+          final wasVisible = plPlayerController.showControls.value;
+          plPlayerController.controls = true;
+          if (event is KeyDownEvent && !wasVisible) {
+            // Wait for the OSD to be rebuilt as focusable, then walk into it.
+            Future.delayed(const Duration(milliseconds: 150), () {
+              if (!context.mounted) {
+                return;
+              }
+              FocusManager.instance.primaryFocus?.focusInDirection(
+                TraversalDirection.down,
+              );
+            });
+          }
+          return false;
+        }
+        if (isFullScreen && event is KeyDownEvent) {
+          plPlayerController.controls = true;
+        }
       }
     }
 

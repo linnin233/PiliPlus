@@ -319,6 +319,10 @@ bool _isEditingText() {
 }
 
 void _onBack() {
+  final tvBackHandler = TvMode.enabled ? TvMode.backHandler : null;
+  if (tvBackHandler != null && tvBackHandler()) {
+    return;
+  }
   final navigator = Get.key.currentState;
   debugPrint(
     '[TvBack] onBack dialog=${SmartDialog.checkExist()} canPop=${navigator?.canPop()} route=${Get.routing.route?.runtimeType}',

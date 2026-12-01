@@ -13,6 +13,10 @@ import 'package:flutter/services.dart';
 abstract final class TvMode {
   static bool enabled = false;
 
+  /// 页面级返回拦截。播放页的悬浮蒙版打开时，返回键先收起蒙版，
+  /// 而不是直接退出播放页。
+  static bool Function()? backHandler;
+
   static bool _prefsApplied = false;
 
   /// Ask the Android side whether this device is a TV. Android TV, MIUI TV
@@ -66,7 +70,6 @@ abstract final class TvMode {
       setting
         ..put('tvPrefsApplied', true)
         ..put(SettingBoxKey.autoPlayEnable, true)
-        ..put(SettingBoxKey.enableAutoEnter, true)
         ..put(SettingBoxKey.keyboardControl, true)
         ..put(SettingBoxKey.horizontalScreen, true)
         ..put(SettingBoxKey.autoUpdate, false)

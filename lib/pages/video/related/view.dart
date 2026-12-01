@@ -9,8 +9,15 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RelatedVideoPanel extends StatefulWidget {
-  const RelatedVideoPanel({super.key, required this.heroTag});
+  const RelatedVideoPanel({
+    super.key,
+    required this.heroTag,
+    this.onVideoTap,
+  });
   final String heroTag;
+
+  /// TV 播放页的推荐蒙版需要在打开新视频前收起蒙版。
+  final ValueChanged<HotVideoItemModel>? onVideoTap;
   @override
   State<RelatedVideoPanel> createState() => _RelatedVideoPanelState();
 }
@@ -43,8 +50,12 @@ class _RelatedVideoPanelState extends State<RelatedVideoPanel> with GridMixin {
             ? SliverGrid.builder(
                 gridDelegate: gridDelegate,
                 itemBuilder: (context, index) {
+                  final item = response[index];
                   return VideoCardH(
-                    videoItem: response[index],
+                    videoItem: item,
+                    onTap: widget.onVideoTap == null
+                        ? null
+                        : () => widget.onVideoTap!(item),
                     onRemove: () => _relatedController.loadingState
                       ..value.data!.removeAt(index)
                       ..refresh(),

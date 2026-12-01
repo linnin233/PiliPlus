@@ -24,10 +24,11 @@
 - 视频卡片去掉“更多（⋮）”按钮，方向键不再停在卡片角落。
 - 推荐页顶部新增“继续播放”横向行（复用观看历史接口，回车带进度续播）。
 - 番剧 / 影视页顶部新增可聚焦大横幅（复用 PGC 首页数据，回车播放）。
-- 视频详情默认“相关视频”；TV 下隐藏评论 Tab、发弹幕、缓存、转发和“更多”菜单。
+- 视频详情页改为纯播放页：画面铺满屏幕，不再自动进入全屏，也不再渲染顶部标题栏、简介 Tab、评论和固定相关推荐。
 - “我的”页改为账号卡 + 观看历史 / 我的追番 / 我的追剧 / 稍后再看 / 我的收藏五个大入口。
-- 播放器 OSD 改为 TV 大按钮，隐藏截图、锁屏等手机入口。
-- 控制条可见时方向键只移动 OSD 焦点，播放中也不会被左右快进抢占；暂停/播完时控制条常驻；上下键唤出控制条，Space 打开播放设置；控制条隐藏时左右键才快进/快退。
+- 播放页所有信息收在悬浮蒙版里：标题、UP 主/播放数据、简介、相关推荐、进度条，以及后退 / 播放 / 前进 / 清晰度 / 倍速 / 弹幕 / 上下集 / 更多设置按钮。
+- 蒙版默认隐藏，按空格（或遥控器菜单键）唤起，再按空格或返回键收起；蒙版打开时方向键只走焦点，不会被快进抢走。
+- 蒙版关闭时左右键才快进/快退，OK 暂停/继续，上下键也可以唤出蒙版。
 - 键盘映射不变：方向键 / 回车 OK / 退格返回 / 空格设置键。
 
 > 下方第 2 节的键位说明仍适用；第 4 节的验证截图与结果来自上一版 TV 适配，精简版的验证见最新提交说明。
@@ -36,13 +37,13 @@
 
 ## 1. 安装包
 
-当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.1>
+当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.2>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
-| `PiliPlus-TV-slim-2.2.1-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-slim-2.2.1-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
-| `PiliPlus-TV-slim-2.2.1-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
+| `PiliPlus-TV-slim-2.2.2-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
+| `PiliPlus-TV-slim-2.2.2-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
+| `PiliPlus-TV-slim-2.2.2-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
 
 三个包都是 **Android Debug 签名**，且编译时强制 `TV_MODE=1`。
 
@@ -50,11 +51,11 @@
 
 ```powershell
 adb connect <电视IP>:5555
-adb install -r .\PiliPlus-TV-slim-2.2.1-dev-arm64-v8a.apk
+adb install -r .\PiliPlus-TV-slim-2.2.2-dev-arm64-v8a.apk
 
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
-adb install .\PiliPlus-TV-slim-2.2.1-arm64-v8a.apk
+adb install .\PiliPlus-TV-slim-2.2.2-arm64-v8a.apk
 ```
 
 也可以把 APK 拷到 U 盘，在电视上用“电视管家 / 文件管理”安装。
@@ -69,25 +70,28 @@ adb install .\PiliPlus-TV-slim-2.2.1-arm64-v8a.apk
 | --- | --- |
 | 方向键 | 在可聚焦控件之间移动；列表/网格自动滚动到当前焦点 |
 | OK（DPAD_CENTER） | 打开当前高亮的视频 / 进入当前菜单项 / 切换顶部 Tab |
-| 返回 | 返回上一页；在视频全屏时先收起控制条、再退出全屏；在首页根页面退出 App |
+| 返回 | 返回上一页；播放页有对话框或蒙版时先关闭它们；在首页根页面退出 App |
 | 左（从内容区） | 进入左侧主菜单；上下切换 **首页 / 动态 / 我的**，OK 进入 |
 | 下（从顶部 Tab） | 进入当前 Tab 下的视频网格 |
 
 首次进入页面时如果还没有焦点，**第一次按方向键或 OK 会先把焦点环放到第一个可操作项**；
 首页默认落在顶部 Tab（“推荐”），左键进侧栏（含搜索/设置），下键进内容。
 
-### 播放页（打开视频后自动全屏）
+### 播放页（画面铺满，不再自动全屏）
 
 | 按键 | 行为 |
 | --- | --- |
-| OK | 暂停 / 继续播放（同时显示控制条） |
-| 左 / 右 | 后退 / 前进 10 秒；长按连续快退/快进 |
-| 上 / 下 | 音量 + / - |
-| 返回 | 第一次收起控制条；再按退出全屏；再按返回视频详情页；详情页再按回首页 |
+| 空格 / 遥控器菜单键 | 打开 / 收起悬浮蒙版 |
+| 方向键（蒙版打开） | 在蒙版按钮、相关推荐卡片之间移动焦点 |
+| OK（蒙版打开） | 执行当前焦点按钮 |
+| OK（蒙版关闭） | 暂停 / 继续播放 |
+| 左 / 右（蒙版关闭） | 后退 / 前进 10 秒；长按连续快退/快进 |
+| 上 / 下（蒙版关闭） | 打开悬浮蒙版 |
+| 返回 | 优先关闭对话框 / 蒙版；都没有时才退出播放页 |
 | 媒体键 PLAY_PAUSE | 暂停 / 继续 |
 
-打开视频后默认自动播放并自动进入全屏（TV 模式下写入了 `autoPlayEnable=true`、
-`enableAutoEnter=true`；同时关闭了自动检查更新，避免启动时弹“发现新版本”挡住界面）。
+打开视频后默认自动播放，但 TV 模式不再写入 `enableAutoEnter`，也不会在进入详情页时
+调用全屏；画面由播放页自己铺满，避免出现“自动全屏 + 顶部标题栏 + 方向键被快进抢走”的叠加状态。
 
 ---
 
@@ -119,9 +123,14 @@ adb install .\PiliPlus-TV-slim-2.2.1-arm64-v8a.apk
 
 - `PlayerFocus` 增加 `select`（Android 的 DPAD_CENTER 在 Flutter 里是
   `LogicalKeyboardKey.select`，不是 `enter`）→ `onDoubleTapCenter()` 暂停/继续。
-- TV 非全屏时不再吞掉方向键，方向键用于在详情页按钮/相关视频之间移动；
-  全屏时才用左右 seek、上下音量。
-- `onPopInvokedWithResult` 在 TV 下先关控制条，再退全屏。
+- TV 播放页走 `tvPlayerPage` 分支：蒙版关闭时左右键 seek、上下键唤出蒙版；
+  蒙版打开时不抢方向键和 OK，交给蒙版自己走焦点。
+- `lib/pages/video/tv_player_overlay.dart`（新增）：悬浮蒙版。标题、简介、
+  相关推荐、进度条和播放按钮都在这里，按空格 / 遥控器菜单键切换。
+- `PLVideoPlayer` 增加 `tvCompact` 开关：TV 模式下不渲染手机版顶部/底部 OSD
+  和独立进度条，避免与蒙版叠加。
+- TV 模式不再自动全屏：`queryVideoUrl` / `playerInit` 的 `autoFullScreenFlag`
+  在 TV 下强制为 false，`applyPrefs` 也不再写入 `enableAutoEnter`。
 
 Android：
 
@@ -134,6 +143,8 @@ Android：
 ---
 
 ## 4. 验证结果（本机实测）
+
+### 上一版 TV 适配（真机小米电视，自动全屏时代）
 
 | 项目 | 结果 |
 | --- | --- |
@@ -148,7 +159,20 @@ Android：
 | 我的页 | ✅ 侧栏“我的”可聚焦，进入后账号卡与 观看历史/我的追番/我的追剧/稍后再看/我的收藏 可高亮 |
 | 视频库 | ✅ 1080P、弹幕、相关视频、UP 主信息正常显示 |
 
-截图在 `screenshots/`：
+### 2026-12 播放页重写（Android TV 模拟器 API 36 / x86_64）
+
+| 项目 | 结果 |
+| --- | --- |
+| 进入详情页 | ✅ 画面铺满，无自动全屏、无旧标题栏、无底部空白焦点框 |
+| 空格 / 菜单键 | ✅ 弹出悬浮蒙版，标题、简介、相关推荐、进度条和按钮齐全 |
+| 蒙版焦点 | ✅ 方向键在按钮和推荐卡片之间移动，焦点框可见 |
+| OK 执行 | ✅ 前进 10 秒、暂停/继续、更多设置均正常；暂停后按钮变为「播放」 |
+| 返回键 | ✅ 对话框打开时先关对话框；蒙版打开时只收蒙版；都没有时才退出播放页 |
+| 蒙版关闭 | ✅ 左右键 seek，画面出现 ±10 秒提示；OK 暂停/继续 |
+| 相关推荐 | ✅ 点开新视频后自动收起蒙版，返回上一页正常 |
+| 更多设置 | ✅ 打开播放设置列表，方向键和 OK 可用 |
+
+以下截图来自上一版自动全屏适配，播放页重写后的截图待补：
 
 - `01-home-focus.png` 首页初始焦点（顶部 Tab）
 - `02-fullscreen.png` 自动全屏播放
@@ -212,7 +236,11 @@ flutter build apk --release --target-platform android-arm64 --split-per-abi `
 - `lib/tv/tv_focus.dart`（新增）
 - `lib/tv/tv_app_shell.dart`（新增）
 - `lib/pages/main/view.dart`
+- `lib/pages/video/view.dart`
+- `lib/pages/video/tv_player_overlay.dart`（新增）
 - `lib/pages/video/widgets/player_focus.dart`
+- `lib/pages/video/related/view.dart`
+- `lib/plugin/pl_player/view/view.dart`
 - `lib/plugin/pl_player/controller.dart`
 - `lib/pages/mine/view.dart`
 - `lib/pages/mine/widgets/{fav_item,history_item,later_item,sub_item}.dart`

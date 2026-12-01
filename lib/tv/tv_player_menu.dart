@@ -117,7 +117,7 @@ Future<void> showTvPlayerMenu(
                 ),
                 onTap: () {
                   Navigator.pop(dialogContext);
-                  unawaited(_showQuality(context, player, detail));
+                  unawaited(showTvPlayerQuality(context, player, detail));
                 },
               ),
               ListTile(
@@ -132,7 +132,7 @@ Future<void> showTvPlayerMenu(
                 ),
                 onTap: () {
                   Navigator.pop(dialogContext);
-                  unawaited(_showSpeed(context, player));
+                  unawaited(showTvPlayerSpeed(context, player));
                 },
               ),
               Obx(
@@ -219,7 +219,7 @@ Future<void> showTvPlayerMenu(
   ).whenComplete(() => _tvPlayerMenuOpen = false);
 }
 
-Future<void> _showQuality(
+Future<void> showTvPlayerQuality(
   BuildContext context,
   PlPlayerController player,
   VideoDetailController detail,
@@ -283,7 +283,7 @@ Future<void> _showQuality(
   );
 }
 
-Future<void> _showSpeed(
+Future<void> showTvPlayerSpeed(
   BuildContext context,
   PlPlayerController player,
 ) {
