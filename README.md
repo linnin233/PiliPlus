@@ -38,7 +38,7 @@
 - 播放器 TV 大按钮 OSD：控制条可见时方向键只切焦点；暂停时控制条常驻；控制条隐藏时左右键 ±10 秒快进/快退。
 - 键位：方向键 / 回车 OK / 退格返回 / 空格设置键。
 
-下载：[tv-slim-2.2.1 Release](https://github.com/linnin233/PiliPlus/releases/tag/tv-slim-2.2.1)｜详细说明：[README-TV.md](README-TV.md)
+下载：[tv-slim-2.2.1 Release](https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.1)｜详细说明：[README-TV.md](README-TV.md)
 
 ## 适配平台
 

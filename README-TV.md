@@ -3,7 +3,7 @@
 基于上游 **PiliPlus 2.2.1**（commit `217fb54`，GPL-3.0）的 TV 适配 fork：
 
 - 分支：`tv-remote`
-- 仓库：<https://github.com/linnin233/PiliPlus/tree/tv-remote>
+- 仓库：<https://github.com/linnin233/PiliPlus-TV/tree/tv-remote>
 
 只在 Android TV / 遥控器环境生效；手机端（`TvMode.enabled == false`）完全走原来的触屏逻辑。
 本次交付的 APK 编译时加了 `--dart-define=TV_MODE=1`，因此**强制开启 TV 模式**，
@@ -36,7 +36,7 @@
 
 ## 1. 安装包
 
-当前 Release：<https://github.com/linnin233/PiliPlus/releases/tag/tv-slim-2.2.1>
+当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.1>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
