@@ -8,6 +8,7 @@ import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -39,6 +40,10 @@ class VideoPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // TV 下不构建“更多”按钮，避免遥控器焦点停在 ⋮ 上；手机端保持原样。
+    if (TvMode.enabled) {
+      return const SizedBox.shrink();
+    }
     return PopupMenuButton(
       padding: EdgeInsets.zero,
       icon: Icon(

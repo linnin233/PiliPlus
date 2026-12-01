@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/pgc_review/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
@@ -38,7 +39,11 @@ class _IntroDetailState extends State<PgcIntroPanel>
   void initState() {
     super.initState();
     _controller = ScrollController();
-    _tabController = TabController(length: 2, vsync: this);
+    // TV 模式只有「详情」，不展示「点评」
+    _tabController = TabController(
+      length: TvMode.enabled ? 1 : 2,
+      vsync: this,
+    );
   }
 
   @override
@@ -63,9 +68,9 @@ class _IntroDetailState extends State<PgcIntroPanel>
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   dividerColor: Colors.transparent,
-                  tabs: const [
-                    Tab(text: '详情'),
-                    Tab(text: '点评'),
+                  tabs: [
+                    const Tab(text: '详情'),
+                    if (!TvMode.enabled) const Tab(text: '点评'),
                   ],
                   onTap: (index) {
                     if (!_tabController.indexIsChanging) {
@@ -100,10 +105,11 @@ class _IntroDetailState extends State<PgcIntroPanel>
       horizontalDragGestureRecognizer: horizontalDragGestureRecognizer,
       children: [
         KeepAliveWrapper(child: _buildInfo()),
-        PgcReviewPage(
-          name: widget.item.title!,
-          mediaId: widget.item.mediaId,
-        ),
+        if (!TvMode.enabled)
+          PgcReviewPage(
+            name: widget.item.title!,
+            mediaId: widget.item.mediaId,
+          ),
       ],
     );
   }

@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -63,11 +64,22 @@ class HomeController extends GetxController
   Future<void> showRefresh() => controller.showRefresh();
 
   void setTabConfig() {
-    final tabs = GStorage.setting.get(SettingBoxKey.tabBarSort) as List?;
-    if (tabs != null) {
-      this.tabs = tabs.map((i) => HomeTabType.values[i]).toList();
+    if (TvMode.enabled) {
+      // TV 固定为推荐在首位、不含分区的顺序，不读取手机端的 tabBarSort。
+      tabs = const [
+        HomeTabType.rcmd,
+        HomeTabType.hot,
+        HomeTabType.bangumi,
+        HomeTabType.cinema,
+        HomeTabType.live,
+      ];
     } else {
-      this.tabs = HomeTabType.values;
+      final tabs = GStorage.setting.get(SettingBoxKey.tabBarSort) as List?;
+      if (tabs != null) {
+        this.tabs = tabs.map((i) => HomeTabType.values[i]).toList();
+      } else {
+        this.tabs = HomeTabType.values;
+      }
     }
 
     tabController = TabController(

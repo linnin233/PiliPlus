@@ -235,9 +235,54 @@ class _MainAppState extends PopScopeState<MainApp>
     return bottomNav;
   }
 
+  Widget _tvSideBarEntry({
+    required Widget icon,
+    required String label,
+    required VoidCallback onTap,
+    bool selected = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 76,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? _colorScheme.secondaryContainer
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: selected
+                      ? _colorScheme.onSecondaryContainer
+                      : _colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// TV side bar: the stock NavigationRail only keeps the selected
   /// destination focusable, so a D-pad could not reach "动态" / "我的".
   /// This is a plain list of focusable InkWells instead.
+  /// TV 侧栏不显示消息角标，减少遥控器焦点节点。
   Widget _tvSideBar() {
     final bars = _mainController.navigationBars;
     return Container(
@@ -247,58 +292,38 @@ class _MainAppState extends PopScopeState<MainApp>
         children: [
           const SizedBox(height: 8),
           userAvatar(colorScheme: _colorScheme, mainController: _mainController),
-          const SizedBox(height: 4),
-          msgBadge(_mainController),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          _tvSideBarEntry(
+            icon: const Icon(Icons.search),
+            label: '搜索',
+            onTap: () => Get.toNamed('/search'),
+          ),
+          const SizedBox(height: 8),
           Obx(() {
             final selected = _mainController.selectedIndex.value;
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < bars.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 4,
-                      horizontal: 6,
+                  _tvSideBarEntry(
+                    icon: _buildIcon(
+                      type: bars[i],
+                      selected: i == selected,
                     ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _mainController.setIndex(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 76,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: i == selected
-                              ? _colorScheme.secondaryContainer
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildIcon(
-                              type: bars[i],
-                              selected: i == selected,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              bars[i].label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: i == selected
-                                    ? _colorScheme.onSecondaryContainer
-                                    : _colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    label: bars[i].label,
+                    selected: i == selected,
+                    onTap: () => _mainController.setIndex(i),
                   ),
               ],
             );
           }),
+          const Spacer(),
+          _tvSideBarEntry(
+            icon: const Icon(Icons.settings_outlined),
+            label: '设置',
+            onTap: () => Get.toNamed('/setting'),
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -459,6 +484,10 @@ class _MainAppState extends PopScopeState<MainApp>
 
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
     final icon = selected ? type.selectIcon : type.icon;
+    // TV 侧栏/底栏不显示动态未读数字，减少干扰。
+    if (TvMode.enabled && type == .dynamics) {
+      return icon;
+    }
     return type == .dynamics
         ? Obx(
             () {

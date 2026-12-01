@@ -56,6 +56,7 @@ import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
@@ -138,6 +139,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
     return pgcIntroController.pgcItem.hasEpisodesOrSeasons;
   }
+
+  /// TV 模式下不显示评论 Tab 及其内容，手机端保持原有行为。
+  bool get _showReplyTab => !TvMode.enabled && videoDetailController.showReply;
+
+  /// TV 模式默认展示相关视频，保证遥控器有可浏览的内容。
+  bool get _showRelatedVideo => videoDetailController.isFileSource
+      ? false
+      : TvMode.enabled || videoDetailController.showRelatedVideo;
 
   final videoReplyPanelKey = GlobalKey();
   final videoRelatedKey = GlobalKey();
@@ -597,7 +606,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       controller: videoDetailController.tabCtr,
                       children: [
                         videoIntro(isHorizontal: false, needCtr: false),
-                        if (videoDetailController.showReply)
+                        if (_showReplyTab)
                           videoReplyPanel(isNested: true),
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
@@ -684,7 +693,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               Center(child: playBtn),
               Align(
                 alignment: .centerRight,
-                child: videoDetailController.playedTime == null
+                child: TvMode.enabled
+                    ? const SizedBox.shrink()
+                    : videoDetailController.playedTime == null
                     ? _moreBtn(colorScheme.onSurface)
                     : SizedBox(
                         width: 42,
@@ -810,7 +821,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           width: introWidth,
                           height: maxHeight,
                         ),
-                        if (videoDetailController.showReply) videoReplyPanel(),
+                        if (_showReplyTab) videoReplyPanel(),
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -869,7 +880,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           child: tabBarView(
                             controller: videoDetailController.tabCtr,
                             children: [
-                              if (videoDetailController.showReply)
+                              if (_showReplyTab)
                                 videoReplyPanel(),
                               if (_shouldShowSeasonPanel) seasonPanel,
                             ],
@@ -905,8 +916,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       return childSplit(Style.aspectRatio16x9);
     }
     final introHeight = maxHeight - height - padding.top;
-    final showIntro =
-        videoDetailController.isUgc && videoDetailController.showRelatedVideo;
+    final showIntro = videoDetailController.isUgc && _showRelatedVideo;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -973,7 +983,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                               ],
                             ),
                           ),
-                        if (videoDetailController.showReply) videoReplyPanel(),
+                        if (_showReplyTab) videoReplyPanel(),
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -1058,15 +1068,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           child: videoIntro(
                             width: () {
                               double flex = 1;
-                              if (videoDetailController.showReply) flex++;
+                              if (_showReplyTab) flex++;
                               if (shouldShowSeasonPanel) flex++;
                               return maxWidth / flex;
                             }(),
                             height: bottomHeight,
                           ),
                         ),
-                        if (videoDetailController.showReply)
-                          Expanded(child: videoReplyPanel()),
+                        if (_showReplyTab) Expanded(child: videoReplyPanel()),
                         if (shouldShowSeasonPanel) Expanded(child: seasonPanel),
                       ],
                     ),
@@ -1131,15 +1140,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
                 const Spacer(),
-                _moreBtn(
-                  Colors.white,
-                  shadows: const [
-                    Shadow(
-                      blurRadius: 1.5,
-                      color: Colors.black,
-                    ),
-                  ],
-                ),
+                if (!TvMode.enabled)
+                  _moreBtn(
+                    Colors.white,
+                    shadows: const [
+                      Shadow(
+                        blurRadius: 1.5,
+                        color: Colors.black,
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -1303,17 +1313,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final tabs = [
       if (showIntro)
         videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
-      if (videoDetailController.showReply) '评论',
+      if (_showReplyTab) '评论',
       if (_shouldShowSeasonPanel) '播放列表',
     ];
     if (videoDetailController.tabCtr.length != tabs.length) {
+      // TV 模式没有评论 Tab，重建后索引统一回到第一个 Tab（相关视频）
+      final initialIndex = tabs.isEmpty || TvMode.enabled
+          ? 0
+          : videoDetailController.tabCtr.index.clamp(0, tabs.length - 1);
       videoDetailController.tabCtr.dispose();
       videoDetailController.tabCtr = TabController(
         vsync: videoDetailController,
         length: tabs.length,
-        initialIndex: tabs.isEmpty
-            ? 0
-            : videoDetailController.tabCtr.index.clamp(0, tabs.length - 1),
+        initialIndex: initialIndex,
       );
     }
 
@@ -1397,22 +1409,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
               ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
+            if (!TvMode.enabled)
+              SizedBox(
+                height: 32,
+                child: TextButton(
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(.zero),
+                  ),
+                  onPressed: videoDetailController.showShootDanmakuSheet,
+                  child: Text(
+                    '发弹幕',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
-            ),
             SizedBox.square(
               dimension: 38,
               child: Obx(
@@ -1657,7 +1670,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             isPortrait: isPortrait,
             isHorizontal: isHorizontal ?? width! / height! >= kScreenRatio,
           ),
-          if (needRelated && videoDetailController.showRelatedVideo) ...[
+          if (needRelated && _showRelatedVideo) ...[
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(
