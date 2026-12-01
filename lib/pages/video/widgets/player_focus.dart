@@ -157,6 +157,30 @@ class PlayerFocus extends StatelessWidget {
         }
         return false;
       }
+      // 全屏且控制条可见时，方向键只用于在 OSD 按钮之间移动焦点。
+      // 不能让左右键同时触发快进/快退，否则用户没法稳定地选择按钮。
+      final isArrow =
+          key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowRight;
+      if (isFullScreen &&
+          isArrow &&
+          plPlayerController.showControls.value) {
+        if (event is KeyDownEvent) {
+          plPlayerController.controls = true; // 重置自动隐藏计时
+          FocusManager.instance.primaryFocus?.focusInDirection(
+            switch (key) {
+              LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+              LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+              LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+              _ => TraversalDirection.right,
+            },
+          );
+        }
+        // KeyUp 也吞掉，避免下面的长按 seek 逻辑收尾时跳进度。
+        return true;
+      }
       // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
       // related videos). Only the fullscreen player consumes the arrows.
       if (!isFullScreen &&
@@ -180,23 +204,9 @@ class PlayerFocus extends StatelessWidget {
       if (TvMode.enabled &&
           isFullScreen &&
           event is KeyDownEvent &&
-          key == LogicalKeyboardKey.arrowDown &&
-          videoDetailController != null) {
-        unawaited(
-          showTvPlayerMenu(
-            context,
-            plPlayerController,
-            videoDetailController!,
-            intro: introController,
-          ),
-        );
-        return true;
-      }
-      if (TvMode.enabled &&
-          isFullScreen &&
-          event is KeyDownEvent &&
-          key == LogicalKeyboardKey.arrowUp) {
-        // No D-pad volume on TV; show the control bar instead.
+          (key == LogicalKeyboardKey.arrowDown ||
+              key == LogicalKeyboardKey.arrowUp)) {
+        // 全屏时用上/下键唤出控制条；播放设置菜单走 Space。
         plPlayerController.controls = true;
         return true;
       }

@@ -1252,7 +1252,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _timer?.cancel();
     _timer = Timer(showControlDuration, () {
       if (!isSeeking.value && !tripling && hoverDx == null) {
-        controls = false;
+        // TV 暂停或播完时保持控制条，避免用户还没操作就自动消失。
+        if (!(TvMode.enabled && !playerStatus.isPlaying)) {
+          controls = false;
+        }
       }
       _timer = null;
     });

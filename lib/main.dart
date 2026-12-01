@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -243,11 +244,9 @@ void main() async {
 }
 
 KeyEventResult _onKeyEvent(KeyEvent event) {
-  if (event is! KeyDownEvent) {
-    return .ignored;
-  }
+  final isDown = event is KeyDownEvent;
   final key = event.logicalKey;
-  if (key == .escape) {
+  if (isDown && key == .escape) {
     _onBack();
     return .handled;
   }
@@ -257,6 +256,33 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
   // Keyboard mapping for the TV build: Backspace = BACK, Space = MENU.
   // Text fields must keep receiving these keys while editing.
   if (_isEditingText()) {
+    return .ignored;
+  }
+  // 全屏播放且控制条可见时，方向键只用于在 OSD 按钮之间移动焦点。
+  // 必须在播放器的 seek 逻辑之前拦截，否则左右键会同时快进/快退。
+  final player = PlPlayerController.instance;
+  if (player != null &&
+      player.isFullScreen.value &&
+      player.showControls.value &&
+      (key == .arrowUp ||
+          key == .arrowDown ||
+          key == .arrowLeft ||
+          key == .arrowRight)) {
+    if (isDown) {
+      player.controls = true; // 重置自动隐藏计时
+      FocusManager.instance.primaryFocus?.focusInDirection(
+        switch (key) {
+          .arrowUp => TraversalDirection.up,
+          .arrowDown => TraversalDirection.down,
+          .arrowLeft => TraversalDirection.left,
+          _ => TraversalDirection.right,
+        },
+      );
+    }
+    // KeyDown/KeyUp 都吞掉，避免播放器长按 seek 的收尾逻辑跳进度。
+    return .handled;
+  }
+  if (!isDown) {
     return .ignored;
   }
   if (key == .backspace) {

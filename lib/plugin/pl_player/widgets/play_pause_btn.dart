@@ -41,7 +41,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
         controller.forward();
       } else {
         controller.reverse();
-        _focusOsdIfPaused();
+        _focusOsdWhenVisible();
       }
     });
     if (TvMode.enabled) {
@@ -49,31 +49,28 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
         widget.plPlayerController.showControls,
         (bool visible) {
           if (visible) {
-            _focusOsdIfPaused();
+            _focusOsdWhenVisible();
           }
         },
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _focusOsdIfPaused();
+        _focusOsdWhenVisible();
       });
     }
   }
 
-  /// TV 暂停时把焦点放到 OSD 的第一个按钮上，方向键才能走进控制条；
-  /// 播放中保持焦点在播放器节点，左右键仍然是快退/快进。
-  void _focusOsdIfPaused() {
+  /// TV 控制条可见时把焦点放到 OSD 的第一个按钮上，方向键才能走进
+  /// 控制条；否则左右键会落到播放器的快退/快进逻辑里。
+  void _focusOsdWhenVisible() {
     final ctr = widget.plPlayerController;
     if (!TvMode.enabled ||
         !ctr.showControls.value ||
         !ctr.isFullScreen.value ||
-        ctr.controlsLock.value ||
-        player.state.playing) {
+        ctr.controlsLock.value) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !widget.plPlayerController.showControls.value ||
-          player.state.playing) {
+      if (!mounted || !widget.plPlayerController.showControls.value) {
         return;
       }
       _tvFocusNode.requestFocus();

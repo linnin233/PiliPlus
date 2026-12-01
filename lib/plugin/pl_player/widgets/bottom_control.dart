@@ -192,7 +192,11 @@ class BottomControl extends StatelessWidget {
           ),
           Obx(
             () => ExcludeFocus(
-              excluding: !controller.showControls.value,
+              // 非全屏的预览播放器不接收遥控器焦点，避免详情页底部出现
+              // 一个看不见、方向键又出不去的 OSD 焦点区。
+              excluding:
+                  !controller.showControls.value ||
+                  (isTv && !isFullScreen),
               child: wrapTvNavigation(buildBottomControl()),
             ),
           ),
