@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/common/fav_type.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -18,7 +20,10 @@ import 'package:PiliPlus/pages/mine/widgets/fav_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/history_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
+import 'package:PiliPlus/pages/mine/widgets/tv_mine_account_card.dart';
+import 'package:PiliPlus/pages/mine/widgets/tv_mine_entry_card.dart';
 import 'package:PiliPlus/tv/tv_focus.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -77,6 +82,9 @@ class _MediaPageState extends CommonPageState<MinePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (TvMode.enabled) {
+      return _buildTvBody();
+    }
     final secondary = theme.colorScheme.secondary;
     return Column(
       children: [
@@ -111,6 +119,119 @@ class _MediaPageState extends CommonPageState<MinePage>
         ),
       ],
     );
+  }
+
+  /// TV 模式：账号卡 + 五个内容入口，全部由遥控器方向键 + OK 键操作。
+  Widget _buildTvBody() {
+    return Column(
+      children: [
+        Expanded(
+          child: Material(
+            type: .transparency,
+            child: refreshIndicator(
+              onRefresh: controller.onRefresh,
+              child: ListView(
+                padding: const .fromLTRB(28, 12, 28, 48),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  Obx(
+                    () => TvMineAccountCard(
+                      userInfo: controller.userInfo.value,
+                      userStat: controller.userStat.value,
+                      onTap: controller.onLogin,
+                      onLongPress: () => controller.onLogin(true),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  Text(
+                    '我的内容',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildTvEntries(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTvEntries() {
+    final entries = <({String title, IconData icon, VoidCallback onTap})>[
+      (
+        title: '观看历史',
+        icon: CustomIcons.history,
+        onTap: () => _tvOpen('/history'),
+      ),
+      (
+        title: '我的追番',
+        icon: Icons.live_tv_outlined,
+        onTap: () => _tvOpen(
+          '/fav',
+          arguments: FavTabType.bangumi.index,
+        ),
+      ),
+      (
+        title: '我的追剧',
+        icon: Icons.movie_outlined,
+        onTap: () => _tvOpen(
+          '/fav',
+          arguments: FavTabType.cinema.index,
+        ),
+      ),
+      (
+        title: '稍后再看',
+        icon: CustomIcons.watch_later_outlined,
+        onTap: () => _tvOpen('/later'),
+      ),
+      (
+        title: '我的收藏',
+        icon: Icons.star_outline_rounded,
+        onTap: () => _tvOpen('/fav'),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 16.0;
+        final columns = (constraints.maxWidth / 220).floor().clamp(2, 5);
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final height = (width * 0.5).clamp(132.0, 200.0).toDouble();
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final entry in entries)
+              SizedBox(
+                width: width,
+                height: height,
+                child: TvMineEntryCard(
+                  title: entry.title,
+                  icon: entry.icon,
+                  onTap: entry.onTap,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 未登录时先引导登录，与手机端图标墙的行为保持一致。
+  void _tvOpen(String route, {int? arguments}) {
+    if (!controller.isLogin) {
+      controller.onLogin();
+      return;
+    }
+    if (arguments == null) {
+      Get.toNamed(route);
+    } else {
+      Get.toNamed(route, arguments: arguments);
+    }
   }
 
   Widget _buildActions(Color primary) {

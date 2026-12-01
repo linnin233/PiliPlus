@@ -41,7 +41,7 @@ class ComBtn extends StatelessWidget {
     if (TvMode.enabled && onTap != null) {
       child = TvFocusable(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         child: child,
       );
     }

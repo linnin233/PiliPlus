@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/tv/tv_focus.dart';
 import 'package:PiliPlus/tv/tv_mode.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -23,6 +24,8 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
   late final AnimationController controller;
   late final StreamSubscription<bool> subscription;
   late Player player;
+  final FocusNode _tvFocusNode = FocusNode(debugLabel: 'tv-osd-play');
+  Worker? _tvControlsWorker;
 
   @override
   void initState() {
@@ -38,12 +41,49 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
         controller.forward();
       } else {
         controller.reverse();
+        _focusOsdIfPaused();
       }
+    });
+    if (TvMode.enabled) {
+      _tvControlsWorker = ever(
+        widget.plPlayerController.showControls,
+        (bool visible) {
+          if (visible) {
+            _focusOsdIfPaused();
+          }
+        },
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _focusOsdIfPaused();
+      });
+    }
+  }
+
+  /// TV 暂停时把焦点放到 OSD 的第一个按钮上，方向键才能走进控制条；
+  /// 播放中保持焦点在播放器节点，左右键仍然是快退/快进。
+  void _focusOsdIfPaused() {
+    final ctr = widget.plPlayerController;
+    if (!TvMode.enabled ||
+        !ctr.showControls.value ||
+        !ctr.isFullScreen.value ||
+        ctr.controlsLock.value ||
+        player.state.playing) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !widget.plPlayerController.showControls.value ||
+          player.state.playing) {
+        return;
+      }
+      _tvFocusNode.requestFocus();
     });
   }
 
   @override
   void dispose() {
+    _tvControlsWorker?.dispose();
+    _tvFocusNode.dispose();
     subscription.cancel();
     controller.dispose();
     super.dispose();
@@ -52,8 +92,8 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
   @override
   Widget build(BuildContext context) {
     final child = SizedBox(
-      width: 42,
-      height: 34,
+      width: TvMode.enabled ? 64 : 42,
+      height: TvMode.enabled ? 56 : 34,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.plPlayerController.onDoubleTapCenter,
@@ -63,7 +103,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
             progress: controller,
             icon: AnimatedIcons.play_pause,
             color: Colors.white,
-            size: 20,
+            size: TvMode.enabled ? 36 : 20,
           ),
         ),
       ),
@@ -73,7 +113,8 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
     }
     return TvFocusable(
       onTap: widget.plPlayerController.onDoubleTapCenter,
-      borderRadius: BorderRadius.circular(8),
+      focusNode: _tvFocusNode,
+      borderRadius: BorderRadius.circular(12),
       child: child,
     );
   }

@@ -3,9 +3,11 @@ import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,6 +73,7 @@ class BottomControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    final bool isTv = TvMode.enabled;
     final primary = colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
@@ -82,13 +85,48 @@ class BottomControl extends StatelessWidget {
         controller.showSeekPreview &&
         !controller.isFileSource;
 
+    void tvBrowse(TraversalDirection direction) {
+      // 重置自动隐藏计时，避免用遥控器浏览 OSD 时控制条中途消失。
+      controller.controls = true;
+      FocusManager.instance.primaryFocus?.focusInDirection(direction);
+    }
+
+    Widget wrapTvNavigation(Widget child) {
+      if (!isTv) {
+        return child;
+      }
+      // 全屏时页面级 PlayerFocus 会先吞掉方向键，这里把方向键映射为焦点遍历，
+      // 让 OSD 内部可以用方向键在按钮间移动、OK/回车触发；非全屏保持默认遍历，
+      // 避免把焦点困在底部控制条里。
+      return CallbackShortcuts(
+        bindings: isFullScreen
+            ? <ShortcutActivator, VoidCallback>{
+                const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                    tvBrowse(TraversalDirection.left),
+                const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                    tvBrowse(TraversalDirection.right),
+                const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                    tvBrowse(TraversalDirection.up),
+                const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                    tvBrowse(TraversalDirection.down),
+              }
+            : const <ShortcutActivator, VoidCallback>{},
+        child: child,
+      );
+    }
+
     return Padding(
-      padding: const .symmetric(horizontal: 10, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isTv ? 36 : 10,
+        vertical: isTv ? 20 : 12,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 7),
+            padding: isTv
+                ? const EdgeInsets.fromLTRB(28, 0, 28, 14)
+                : const EdgeInsets.fromLTRB(10, 0, 10, 7),
             child: Obx(
               () => Offstage(
                 offstage: !controller.showControls.value,
@@ -106,9 +144,9 @@ class BottomControl extends StatelessWidget {
                         bufferedBarColor: bufferedBarColor,
                         thumbColor: primary,
                         thumbGlowColor: thumbGlowColor,
-                        barHeight: 3.5,
-                        thumbRadius: 7,
-                        thumbGlowRadius: 25,
+                        barHeight: isTv ? 6.0 : 3.5,
+                        thumbRadius: isTv ? 10.0 : 7.0,
+                        thumbGlowRadius: isTv ? 30.0 : 25.0,
                         onDragStart: onDragStart,
                         onDragUpdate: onDragUpdate,
                         onSeek: onSeek,
@@ -121,7 +159,7 @@ class BottomControl extends StatelessWidget {
                       Positioned(
                         left: 0,
                         right: 0,
-                        bottom: 5.25,
+                        bottom: isTv ? 7.5 : 5.25,
                         child: SegmentProgressBar(
                           segments: videoDetailController.segmentProgressList,
                         ),
@@ -130,7 +168,7 @@ class BottomControl extends StatelessWidget {
                         videoDetailController.viewPointList.isNotEmpty &&
                         videoDetailController.showVP.value)
                       Padding(
-                        padding: const .only(bottom: 8.75),
+                        padding: EdgeInsets.only(bottom: isTv ? 11.0 : 8.75),
                         child: ViewPointSegmentProgressBar(
                           segments: videoDetailController.viewPointList,
                           onSeek: PlatformUtils.isDesktop
@@ -141,7 +179,12 @@ class BottomControl extends StatelessWidget {
                     if (videoDetailController.showDmTrendChart.value)
                       if (videoDetailController.dmTrend.value?.dataOrNull
                           case final list?)
-                        buildDmChart(primary, list, videoDetailController, 4.5),
+                        buildDmChart(
+                          primary,
+                          list,
+                          videoDetailController,
+                          isTv ? 6.5 : 4.5,
+                        ),
                   ],
                 ),
               ),
@@ -150,7 +193,7 @@ class BottomControl extends StatelessWidget {
           Obx(
             () => ExcludeFocus(
               excluding: !controller.showControls.value,
-              child: buildBottomControl(),
+              child: wrapTvNavigation(buildBottomControl()),
             ),
           ),
         ],
