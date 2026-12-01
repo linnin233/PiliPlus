@@ -204,17 +204,19 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void _onControlChanged(bool val) {
     final visible = val && !plPlayerController.controlsLock.value;
 
-    if ((widget.headerControl.key as GlobalKey<TimeBatteryMixin>).currentState
-        case final state?) {
-      if (state.mounted) {
-        state.getBatteryLevelIfNeeded();
-        state.provider
-          ?..startIfNeeded()
-          ..muted = !visible;
-        if (visible) {
-          state.startClock();
-        } else {
-          state.stopClock();
+    // TV 精简模式传入的是空 headerControl，没有 TimeBatteryMixin 的 key。
+    if (widget.headerControl.key case final GlobalKey<TimeBatteryMixin> key) {
+      if (key.currentState case final state?) {
+        if (state.mounted) {
+          state.getBatteryLevelIfNeeded();
+          state.provider
+            ?..startIfNeeded()
+            ..muted = !visible;
+          if (visible) {
+            state.startClock();
+          } else {
+            state.stopClock();
+          }
         }
       }
     }

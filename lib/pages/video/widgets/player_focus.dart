@@ -33,6 +33,7 @@ class PlayerFocus extends StatelessWidget {
     this.focusNode,
     this.tvMenuOpen,
     this.onToggleTvMenu,
+    this.ignoreSelectUntil,
   });
 
   final Widget child;
@@ -49,6 +50,9 @@ class PlayerFocus extends StatelessWidget {
   final FocusNode? focusNode;
   final ValueGetter<bool>? tvMenuOpen;
   final VoidCallback? onToggleTvMenu;
+
+  /// 进入播放页时把打开页面的那次 OK 吞掉，避免一进详情就被暂停。
+  final DateTime? ignoreSelectUntil;
 
   static bool _shouldHandle(LogicalKeyboardKey logicalKey) {
     return logicalKey == LogicalKeyboardKey.tab ||
@@ -148,6 +152,11 @@ class PlayerFocus extends StatelessWidget {
           key == LogicalKeyboardKey.numpadEnter;
       final isMediaToggle = key == LogicalKeyboardKey.mediaPlayPause;
       if ((isSelect || isMediaToggle) && event is KeyDownEvent) {
+        if (isSelect &&
+            ignoreSelectUntil != null &&
+            DateTime.now().isBefore(ignoreSelectUntil!)) {
+          return true;
+        }
         if (node == FocusManager.instance.primaryFocus) {
           if (hasPlayer) {
             unawaited(plPlayerController.onDoubleTapCenter());

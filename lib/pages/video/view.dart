@@ -159,6 +159,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     debugLabel: 'tv-video-player',
   );
   final FocusNode _tvMenuFocusNode = FocusNode(debugLabel: 'tv-video-menu');
+  // 打开详情页的那次 OK 可能还会落到新页面的播放器上，短暂忽略。
+  final DateTime _tvSelectGuardUntil = DateTime.now().add(
+    const Duration(milliseconds: 650),
+  );
 
   @override
   void initState() {
@@ -193,6 +197,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   // 获取视频资源，初始化播放器
   void videoSourceInit() {
     // TV 版不再自动进入全屏，画面由播放页自己铺满。
+    // 进入详情先显示封面并停在暂停状态，等用户按 OK 再初始化播放。
+    if (TvMode.enabled) {
+      videoDetailController.autoPlay = false;
+    }
     videoDetailController.queryVideoUrl(
       autoFullScreenFlag: !TvMode.enabled,
     );
@@ -1366,6 +1374,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         focusNode: _tvPlayerFocusNode,
         tvMenuOpen: () => _tvMenuOpen.value,
         onToggleTvMenu: _toggleTvMenu,
+        ignoreSelectUntil: _tvSelectGuardUntil,
         child: tvChild,
       );
       return plPlayerController.darkVideoPage
@@ -1426,6 +1435,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 heroTag: heroTag,
                 firstFocusNode: _tvMenuFocusNode,
                 onClose: _closeTvMenu,
+                onStartPlay: handlePlay,
                 showRelated: videoDetailController.isUgc,
               );
             },

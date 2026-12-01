@@ -31,6 +31,7 @@ class TvPlayerOverlay extends StatefulWidget {
     required this.heroTag,
     required this.firstFocusNode,
     required this.onClose,
+    required this.onStartPlay,
     this.showRelated = true,
   });
 
@@ -40,6 +41,9 @@ class TvPlayerOverlay extends StatefulWidget {
   final String heroTag;
   final FocusNode firstFocusNode;
   final VoidCallback onClose;
+
+  /// 播放器还没初始化时（进入详情先停在封面），按播放按钮走这里。
+  final VoidCallback onStartPlay;
   final bool showRelated;
 
   @override
@@ -49,6 +53,43 @@ class TvPlayerOverlay extends StatefulWidget {
 class _TvPlayerOverlayState extends State<TvPlayerOverlay> {
   StreamSubscription<bool>? _playingSub;
   bool _playing = false;
+
+  /// 底部按钮行的焦点节点。左右键在按钮之间按顺序移动，
+  /// 不再交给 Flutter 的几何遍历，否则右侧推荐卡片会把焦点抢走。
+  late final List<FocusNode> _buttonNodes = List.generate(
+    9,
+    (i) => i == 2
+        ? widget.firstFocusNode
+        : FocusNode(debugLabel: 'tv-overlay-btn-$i'),
+  );
+
+  void _moveButtonFocus(int delta) {
+    final current = _buttonNodes.indexWhere((node) => node.hasFocus);
+    if (current < 0) {
+      return;
+    }
+    var next = current + delta;
+    while (next >= 0 && next < _buttonNodes.length) {
+      if (_buttonNodes[next].context != null) {
+        _buttonNodes[next].requestFocus();
+        return;
+      }
+      next += delta;
+    }
+  }
+
+  KeyEventResult _onActionsKey(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+            event.logicalKey == LogicalKeyboardKey.arrowRight) &&
+        _buttonNodes.any((node) => node.hasFocus)) {
+      _moveButtonFocus(
+        event.logicalKey == LogicalKeyboardKey.arrowLeft ? -1 : 1,
+      );
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   PlPlayerController get player => widget.player;
 
@@ -69,6 +110,12 @@ class _TvPlayerOverlayState extends State<TvPlayerOverlay> {
   @override
   void dispose() {
     _playingSub?.cancel();
+    for (var i = 0; i < _buttonNodes.length; i++) {
+      // 索引 2 是页面传入的播放/暂停焦点节点，由页面负责释放。
+      if (i != 2) {
+        _buttonNodes[i].dispose();
+      }
+    }
     super.dispose();
   }
 
@@ -89,7 +136,9 @@ class _TvPlayerOverlayState extends State<TvPlayerOverlay> {
 
   void _togglePlay() {
     if (!_hasPlayer) {
-      SmartDialog.showToast('视频还在加载');
+      // 收起蒙版，让详情页初始化播放器并开始播放。
+      widget.onClose();
+      widget.onStartPlay();
       return;
     }
     unawaited(player.onDoubleTapCenter());
@@ -243,21 +292,27 @@ class _TvPlayerOverlayState extends State<TvPlayerOverlay> {
         const _SectionTitle('相关推荐'),
         const SizedBox(height: 4),
         Expanded(
-          child: widget.showRelated
-              ? CustomScrollView(
-                  slivers: [
-                    RelatedVideoPanel(
-                      heroTag: widget.heroTag,
-                      onVideoTap: _onRelatedTap,
+          // 列表底部留出一段空白，别让推荐卡片贴着按钮行：
+          // 否则从 1080P 向右的焦点会被卡片抢走，卡片和焦点框也会压到按钮上。
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 64),
+            child: widget.showRelated
+                ? CustomScrollView(
+                    clipBehavior: Clip.hardEdge,
+                    slivers: [
+                      RelatedVideoPanel(
+                        heroTag: widget.heroTag,
+                        onVideoTap: _onRelatedTap,
+                      ),
+                    ],
+                  )
+                : const Center(
+                    child: Text(
+                      '当前为番剧/影视，可在「更多设置」里切换集数',
+                      style: TextStyle(color: Colors.white38, fontSize: 13),
                     ),
-                  ],
-                )
-              : const Center(
-                  child: Text(
-                    '当前为番剧/影视，可在「更多设置」里切换集数',
-                    style: TextStyle(color: Colors.white38, fontSize: 13),
                   ),
-                ),
+          ),
         ),
       ],
     );
@@ -304,84 +359,97 @@ class _TvPlayerOverlayState extends State<TvPlayerOverlay> {
     final detail = widget.detail;
     final showEpisodeSkip = _showEpisodeSkip(intro);
 
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      alignment: WrapAlignment.center,
-      children: [
-        // 「更多设置」放在最左侧：右侧推荐卡片会抢走从按钮行向右的焦点，
-        // 放左边能保证遥控器始终可以走到这个入口。
-        _TvOverlayButton(
-          icon: Icons.tune,
-          label: '更多设置',
-          onTap: () => unawaited(
-            showTvPlayerMenu(
-              context,
-              player,
-              detail,
-              intro: intro,
+    return Focus(
+      canRequestFocus: false,
+      debugLabel: 'tv-overlay-actions',
+      onKeyEvent: _onActionsKey,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        alignment: WrapAlignment.center,
+        children: [
+          // 「更多设置」放在最左侧：右侧推荐卡片会抢走从按钮行向右的焦点，
+          // 放左边能保证遥控器始终可以走到这个入口。
+          _TvOverlayButton(
+            focusNode: _buttonNodes[0],
+            icon: Icons.tune,
+            label: '更多设置',
+            onTap: () => unawaited(
+              showTvPlayerMenu(
+                context,
+                player,
+                detail,
+                intro: intro,
+              ),
             ),
           ),
-        ),
-        _TvOverlayButton(
-          icon: Icons.replay_10,
-          label: '后退 10 秒',
-          onTap: () => _seek(forward: false),
-        ),
-        _TvOverlayButton(
-          focusNode: widget.firstFocusNode,
-          icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          label: _playing ? '暂停' : '播放',
-          onTap: _togglePlay,
-        ),
-        _TvOverlayButton(
-          icon: Icons.forward_10,
-          label: '前进 10 秒',
-          onTap: () => _seek(forward: true),
-        ),
-        Obx(
-          () => _TvOverlayButton(
-            icon: Icons.high_quality_outlined,
-            label: detail.currentVideoQa.value?.shortDesc ?? '清晰度',
-            onTap: () =>
-                unawaited(showTvPlayerQuality(context, player, detail)),
-          ),
-        ),
-        _TvOverlayButton(
-          icon: Icons.speed,
-          label: '${player.playbackSpeed}x',
-          onTap: () => unawaited(showTvPlayerSpeed(context, player)),
-        ),
-        Obx(
-          () => _TvOverlayButton(
-            icon: player.enableShowDanmaku.value
-                ? Icons.subtitles
-                : Icons.subtitles_off,
-            label: player.enableShowDanmaku.value ? '弹幕开' : '弹幕关',
-            onTap: _toggleDanmaku,
-          ),
-        ),
-        if (showEpisodeSkip) ...[
           _TvOverlayButton(
-            icon: Icons.skip_previous,
-            label: '上一集',
-            onTap: () {
-              if (!intro.prevPlay()) {
-                SmartDialog.showToast('已经是第一集了');
-              }
-            },
+            focusNode: _buttonNodes[1],
+            icon: Icons.replay_10,
+            label: '后退 10 秒',
+            onTap: () => _seek(forward: false),
           ),
           _TvOverlayButton(
-            icon: Icons.skip_next,
-            label: '下一集',
-            onTap: () {
-              if (!intro.nextPlay()) {
-                SmartDialog.showToast('已经是最后一集了');
-              }
-            },
+            focusNode: _buttonNodes[2],
+            icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            label: _playing ? '暂停' : '播放',
+            onTap: _togglePlay,
           ),
+          _TvOverlayButton(
+            focusNode: _buttonNodes[3],
+            icon: Icons.forward_10,
+            label: '前进 10 秒',
+            onTap: () => _seek(forward: true),
+          ),
+          Obx(
+            () => _TvOverlayButton(
+              focusNode: _buttonNodes[4],
+              icon: Icons.high_quality_outlined,
+              label: detail.currentVideoQa.value?.shortDesc ?? '清晰度',
+              onTap: () =>
+                  unawaited(showTvPlayerQuality(context, player, detail)),
+            ),
+          ),
+          _TvOverlayButton(
+            focusNode: _buttonNodes[5],
+            icon: Icons.speed,
+            label: '${player.playbackSpeed}x',
+            onTap: () => unawaited(showTvPlayerSpeed(context, player)),
+          ),
+          Obx(
+            () => _TvOverlayButton(
+              focusNode: _buttonNodes[6],
+              icon: player.enableShowDanmaku.value
+                  ? Icons.subtitles
+                  : Icons.subtitles_off,
+              label: player.enableShowDanmaku.value ? '弹幕开' : '弹幕关',
+              onTap: _toggleDanmaku,
+            ),
+          ),
+          if (showEpisodeSkip) ...[
+            _TvOverlayButton(
+              focusNode: _buttonNodes[7],
+              icon: Icons.skip_previous,
+              label: '上一集',
+              onTap: () {
+                if (!intro.prevPlay()) {
+                  SmartDialog.showToast('已经是第一集了');
+                }
+              },
+            ),
+            _TvOverlayButton(
+              focusNode: _buttonNodes[8],
+              icon: Icons.skip_next,
+              label: '下一集',
+              onTap: () {
+                if (!intro.nextPlay()) {
+                  SmartDialog.showToast('已经是最后一集了');
+                }
+              },
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
