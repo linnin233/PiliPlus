@@ -11,6 +11,8 @@
 
 已在 **小米电视 MiTV-MTSU0 / Android 14 / 1920x1080** 上实机验证。
 
+> 注：上述实机验证来自上一版 TV 适配；2026-12 精简版目前只在 Android TV 模拟器（API 36 / x86_64）自测，尚未在真机电视复测。
+
 ---
 
 ## 2026-12 TV 精简版（当前分支）
@@ -32,22 +34,27 @@
 
 ---
 
-## 1. 两个 APK 的区别
+## 1. 安装包
+
+当前 Release：<https://github.com/linnin233/PiliPlus/releases/tag/tv-slim-2.2.1>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
-| `PiliPlus-TV-2.2.1-arm64-v8a.apk` | `com.example.piliplus` | 正式替换原 PiliPlus。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-2.2.1-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；本次就是用它做的实机验证。 |
+| `PiliPlus-TV-slim-2.2.1-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
+| `PiliPlus-TV-slim-2.2.1-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
+| `PiliPlus-TV-slim-2.2.1-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
+
+三个包都是 **Android Debug 签名**，且编译时强制 `TV_MODE=1`。
 
 安装（电视已授权 ADB 时）：
 
 ```powershell
-adb connect 192.168.31.193:5555
-adb install -r .\PiliPlus-TV-2.2.1-dev-arm64-v8a.apk
+adb connect <电视IP>:5555
+adb install -r .\PiliPlus-TV-slim-2.2.1-dev-arm64-v8a.apk
 
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
-adb install .\PiliPlus-TV-2.2.1-arm64-v8a.apk
+adb install .\PiliPlus-TV-slim-2.2.1-arm64-v8a.apk
 ```
 
 也可以把 APK 拷到 U 盘，在电视上用“电视管家 / 文件管理”安装。
