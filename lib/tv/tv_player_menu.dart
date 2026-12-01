@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+bool _tvPlayerMenuOpen = false;
+
 /// TV friendly player menu. The regular OSD is built from GestureDetectors
 /// and its bottom row is hard to reach with a D-pad, so the TV remote opens
 /// this dialog instead: every row is a normal focusable [ListTile].
@@ -19,6 +21,10 @@ Future<void> showTvPlayerMenu(
   VideoDetailController detail, {
   CommonIntroController? intro,
 }) {
+  if (_tvPlayerMenuOpen) {
+    return Future<void>.value();
+  }
+  _tvPlayerMenuOpen = true;
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => Dialog(
@@ -210,7 +216,7 @@ Future<void> showTvPlayerMenu(
         ),
       ),
     ),
-  );
+  ).whenComplete(() => _tvPlayerMenuOpen = false);
 }
 
 Future<void> _showQuality(

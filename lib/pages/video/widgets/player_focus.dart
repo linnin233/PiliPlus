@@ -128,7 +128,9 @@ class PlayerFocus extends StatelessWidget {
       // Flutter reports KEYCODE_DPAD_CENTER as `select`, not `enter`.
       final isSelect =
           key == LogicalKeyboardKey.select ||
-          key == LogicalKeyboardKey.gameButtonA;
+          key == LogicalKeyboardKey.gameButtonA ||
+          key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter;
       final isMediaToggle = key == LogicalKeyboardKey.mediaPlayPause;
       if ((isSelect || isMediaToggle) && event is KeyDownEvent) {
         if (node == FocusManager.instance.primaryFocus) {
@@ -138,6 +140,22 @@ class PlayerFocus extends StatelessWidget {
           }
           return true;
         }
+      }
+      // Space is the TV remote's MENU key: open the playback settings dialog.
+      if (key == LogicalKeyboardKey.space && event is KeyDownEvent) {
+        final detail = videoDetailController;
+        if (detail != null) {
+          unawaited(
+            showTvPlayerMenu(
+              context,
+              plPlayerController,
+              detail,
+              intro: introController,
+            ),
+          );
+          return true;
+        }
+        return false;
       }
       // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
       // related videos). Only the fullscreen player consumes the arrows.
@@ -292,6 +310,11 @@ class PlayerFocus extends StatelessWidget {
     if (event is KeyDownEvent) {
       switch (key) {
         case LogicalKeyboardKey.space:
+          // TV mode maps Space to the MENU key (player settings), handled
+          // above in this method.
+          if (TvMode.enabled) {
+            return false;
+          }
           if (plPlayerController.isLive || canPlay!()) {
             if (hasPlayer) {
               plPlayerController.onDoubleTapCenter();
@@ -361,6 +384,11 @@ class PlayerFocus extends StatelessWidget {
           return true;
 
         case LogicalKeyboardKey.enter:
+          // In TV mode Enter is OK: the player node pauses/plays above, and
+          // focused OSD buttons should receive the normal ActivateIntent.
+          if (TvMode.enabled) {
+            return false;
+          }
           if (onSkipSegment?.call() ?? false) {
             return true;
           }

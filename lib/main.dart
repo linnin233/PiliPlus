@@ -4,6 +4,8 @@ import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
+import 'package:PiliPlus/common/widgets/flutter/text_field/editable_text.dart'
+    as pili_text;
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
@@ -241,11 +243,50 @@ void main() async {
 }
 
 KeyEventResult _onKeyEvent(KeyEvent event) {
-  if (event is KeyDownEvent && event.logicalKey == .escape) {
+  if (event is! KeyDownEvent) {
+    return .ignored;
+  }
+  final key = event.logicalKey;
+  if (key == .escape) {
     _onBack();
     return .handled;
   }
+  if (!TvMode.enabled) {
+    return .ignored;
+  }
+  // Keyboard mapping for the TV build: Backspace = BACK, Space = MENU.
+  // Text fields must keep receiving these keys while editing.
+  if (_isEditingText()) {
+    return .ignored;
+  }
+  if (key == .backspace) {
+    _onBack();
+    return .handled;
+  }
+  if (key == .space) {
+    // Inside the video page the PlayerFocus has the tagged
+    // VideoDetailController, so it opens the TV playback menu itself.
+    if (Get.currentRoute.startsWith('/video')) {
+      return .ignored;
+    }
+    if (Get.currentRoute != '/setting') {
+      Get.toNamed('/setting');
+    }
+    return .handled;
+  }
   return .ignored;
+}
+
+/// Whether the focused widget is an editable text field. The app ships its
+/// own [pili_text.EditableText] fork next to the framework one, so both are
+/// checked.
+bool _isEditingText() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) {
+    return false;
+  }
+  return context.findAncestorStateOfType<EditableTextState>() != null ||
+      context.findAncestorStateOfType<pili_text.EditableTextState>() != null;
 }
 
 void _onBack() {
