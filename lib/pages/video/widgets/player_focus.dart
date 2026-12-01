@@ -177,8 +177,25 @@ class PlayerFocus extends StatelessWidget {
               _ => TraversalDirection.right,
             },
           );
+        } else if (event is KeyUpEvent) {
+          // 控制条是在按下时被唤出的，松键必须在这里收尾：
+          // 左侧连退要停，右侧长按倍速要恢复；短按则补一次 ±10 秒 seek。
+          final hadTimer = plPlayerController.longPressTimer != null;
+          plPlayerController.cancelLongPressTimer();
+          if (key == LogicalKeyboardKey.arrowLeft) {
+            if (hadTimer || plPlayerController.isSeeking.value) {
+              plPlayerController.multiBackwardEnd();
+            }
+          } else if (key == LogicalKeyboardKey.arrowRight) {
+            if (plPlayerController.longPressStatus.value) {
+              plPlayerController.setLongPressStatus(false);
+            } else if (hadTimer) {
+              plPlayerController.onForward(
+                plPlayerController.fastForBackwardDuration,
+              );
+            }
+          }
         }
-        // KeyUp 也吞掉，避免下面的长按 seek 逻辑收尾时跳进度。
         return true;
       }
       // Outside fullscreen the D-pad belongs to the page (buttons, tabs,
@@ -274,7 +291,7 @@ class PlayerFocus extends StatelessWidget {
               ..seekPosition.value = plPlayerController.position.value
               ..longPressTimer?.cancel()
               ..longPressTimer = Timer.periodic(
-                const Duration(milliseconds: 200),
+                const Duration(milliseconds: 500),
                 plPlayerController.multiBackwardStart,
               );
           }
@@ -295,7 +312,7 @@ class PlayerFocus extends StatelessWidget {
             plPlayerController
               ..longPressTimer?.cancel()
               ..longPressTimer = Timer(
-                const Duration(milliseconds: 200),
+                const Duration(milliseconds: 500),
                 () => plPlayerController
                   ..cancelLongPressTimer()
                   ..setLongPressStatus(true),

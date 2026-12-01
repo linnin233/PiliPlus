@@ -268,18 +268,21 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
           key == .arrowDown ||
           key == .arrowLeft ||
           key == .arrowRight)) {
-    if (isDown) {
-      player.controls = true; // 重置自动隐藏计时
-      FocusManager.instance.primaryFocus?.focusInDirection(
-        switch (key) {
-          .arrowUp => TraversalDirection.up,
-          .arrowDown => TraversalDirection.down,
-          .arrowLeft => TraversalDirection.left,
-          _ => TraversalDirection.right,
-        },
-      );
+    if (!isDown) {
+      // KeyUp 交给 PlayerFocus 做长按 seek/倍速的收尾清理，
+      // 否则控制条出现后松键收不到，播放速度会卡在倍速。
+      return .ignored;
     }
-    // KeyDown/KeyUp 都吞掉，避免播放器长按 seek 的收尾逻辑跳进度。
+    player.controls = true; // 重置自动隐藏计时
+    FocusManager.instance.primaryFocus?.focusInDirection(
+      switch (key) {
+        .arrowUp => TraversalDirection.up,
+        .arrowDown => TraversalDirection.down,
+        .arrowLeft => TraversalDirection.left,
+        _ => TraversalDirection.right,
+      },
+    );
+    // KeyDown 吞掉，避免播放器的 seek 逻辑抢先；KeyUp 已放行给 PlayerFocus 收尾。
     return .handled;
   }
   if (!isDown) {
