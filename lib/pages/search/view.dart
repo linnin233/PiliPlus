@@ -34,48 +34,22 @@ class _SearchPageState extends State<SearchPage> {
   late bool isPortrait;
   late EdgeInsets padding;
 
-  bool _keyboardOpen = false;
-
   @override
   void initState() {
     super.initState();
     _searchController = Get.put(SSearchController(_tag), tag: _tag);
-    if (TvMode.enabled) {
-      _searchController.searchFocusNode.addListener(_onSearchFocus);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _openKeyboard();
-        }
-      });
-    }
+    _searchController.controller.addListener(_onTextChanged);
   }
 
-  void _onSearchFocus() {
-    if (TvMode.enabled && _searchController.searchFocusNode.hasFocus) {
-      _openKeyboard();
+  void _onTextChanged() {
+    if (mounted) {
+      setState(() {});
     }
-  }
-
-  void _openKeyboard() {
-    if (!TvMode.enabled || _keyboardOpen) {
-      return;
-    }
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _keyboardOpen = true);
-  }
-
-  void _closeKeyboard() {
-    if (!_keyboardOpen) {
-      return;
-    }
-    setState(() => _keyboardOpen = false);
   }
 
   @override
   void dispose() {
-    if (TvMode.enabled) {
-      _searchController.searchFocusNode.removeListener(_onSearchFocus);
-    }
+    _searchController.controller.removeListener(_onTextChanged);
     super.dispose();
   }
 
@@ -96,48 +70,115 @@ class _SearchPageState extends State<SearchPage> {
         ? _buildHotSearch(isTrending: false)
         : null;
 
-    return Stack(
-      children: [
-        SimpleScaffold(
-          appBar: _buildAppBar,
-          body: Padding(
-            padding: .only(left: padding.left, right: padding.right),
-            child: ViewInsetsSafeArea(
-              child: CustomScrollView(
-                slivers: [
-                  if (_searchController.searchSuggestion) _buildSearchSuggest(),
-                  if (isPortrait) ...[
-                    ?trending,
+    if (TvMode.enabled) {
+      return _buildTvSearch(trending, rcmd);
+    }
+
+    return SimpleScaffold(
+      appBar: _buildAppBar,
+      body: Padding(
+        padding: .only(left: padding.left, right: padding.right),
+        child: ViewInsetsSafeArea(
+          child: CustomScrollView(
+            slivers: [
+              if (_searchController.searchSuggestion) _buildSearchSuggest(),
+              if (isPortrait) ...[
+                ?trending,
+                _buildHistory,
+                ?rcmd,
+              ] else if (trending != null || rcmd != null)
+                SliverCrossAxisGroup(
+                  slivers: [
+                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
                     _buildHistory,
-                    ?rcmd,
-                  ] else if (trending != null || rcmd != null)
-                    SliverCrossAxisGroup(
-                      slivers: [
-                        SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
-                        _buildHistory,
-                      ],
-                    )
-                  else
-                    _buildHistory,
-                  SliverPadding(padding: .only(bottom: padding.bottom)),
+                  ],
+                )
+              else
+                _buildHistory,
+              SliverPadding(padding: .only(bottom: padding.bottom)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTvSearch(Widget? trending, Widget? rcmd) {
+    final text = _searchController.controller.text;
+    return SimpleScaffold(
+      appBar: AppBar(
+        title: const Text('搜索'),
+        actions: [
+          IconButton(
+            tooltip: '清空',
+            icon: const Icon(Icons.clear, size: 22),
+            onPressed: _searchController.onClear,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 280,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 258,
+                    height: 42,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        text.isEmpty ? '搜索' : text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: text.isEmpty ? Colors.white38 : Colors.white,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TvKeyboard(
+                    controller: _searchController.controller,
+                    onSubmit: _searchController.submit,
+                    onChanged: _searchController.onChange,
+                  ),
                 ],
               ),
             ),
-          ),
-        ),
-        if (_keyboardOpen)
-          Positioned.fill(
-            child: TvKeyboard(
-              controller: _searchController.controller,
-              hintText: '搜索',
-              onSubmit: () {
-                _closeKeyboard();
-                _searchController.submit();
-              },
-              onClose: _closeKeyboard,
+            const SizedBox(width: 20),
+            SizedBox(
+              width: 340,
+              child: CustomScrollView(
+                slivers: [
+                  if (text.isNotEmpty)
+                    _buildSearchSuggest()
+                  else ...[
+                    ?trending,
+                    ?rcmd,
+                  ],
+                ],
+              ),
             ),
-          ),
-      ],
+            const SizedBox(width: 20),
+            SizedBox(
+              width: 280,
+              child: CustomScrollView(slivers: [_buildHistory]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -175,7 +216,6 @@ class _SearchPageState extends State<SearchPage> {
     title: TextField(
       autofocus: !TvMode.enabled,
       readOnly: TvMode.enabled,
-      onTap: TvMode.enabled ? _openKeyboard : null,
       focusNode: _searchController.searchFocusNode,
       controller: _searchController.controller,
       textInputAction: TextInputAction.search,

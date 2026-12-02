@@ -38,7 +38,7 @@
 - 播放页按空格（或遥控器菜单键）唤起蒙版；蒙版打开时方向键只走焦点，关闭时左右键 ±10 秒快进/快退、OK 暂停/继续。
 - 键位：方向键 / 回车 OK / 退格返回 / 空格设置键。
 
-下载：[tv-slim-2.2.2 Release](https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.2)｜详细说明：[README-TV.md](README-TV.md)
+下载：[tv-slim-2.2.4 Release](https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.4)｜稳定版：[tv-slim-2.2.2](https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.2)｜详细说明：[README-TV.md](README-TV.md)
 
 ## 适配平台
 

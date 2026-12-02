@@ -11,9 +11,10 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
-class SelectDialog<T> extends StatelessWidget {
+class SelectDialog<T> extends StatefulWidget {
   final T? value;
   final String title;
   final List<(T, String)> values;
@@ -31,35 +32,98 @@ class SelectDialog<T> extends StatelessWidget {
   });
 
   @override
+  State<SelectDialog<T>> createState() => _SelectDialogState<T>();
+}
+
+class _SelectDialogState<T> extends State<SelectDialog<T>> {
+  late final List<FocusNode> _nodes = List.generate(
+    widget.values.length,
+    (i) => FocusNode(debugLabel: 'select-dialog-$i'),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final index = widget.values.indexWhere((e) => e.$1 == widget.value);
+      _nodes[index < 0 ? 0 : index].requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.arrowDown &&
+        key != LogicalKeyboardKey.arrowUp &&
+        key != LogicalKeyboardKey.arrowLeft &&
+        key != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
+    final current = _nodes.indexWhere((node) => node.hasFocus);
+    if (current < 0) {
+      return KeyEventResult.ignored;
+    }
+    final delta =
+        key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowRight
+        ? 1
+        : -1;
+    final next = (current + delta).clamp(0, _nodes.length - 1);
+    _nodes[next].requestFocus();
+    // 边界也吞掉，避免焦点跑到对话框背后的设置页。
+    return KeyEventResult.handled;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final titleMedium = TextTheme.of(context).titleMedium!;
-    return AlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: Text(title),
-      constraints: subtitleBuilder != null
-          ? const BoxConstraints.tightFor(width: 320)
-          : null,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: RadioGroup<T>(
-            onChanged: (v) => Navigator.of(context).pop(v ?? value),
-            groupValue: value,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(
-                values.length,
-                (index) {
-                  final item = values[index];
-                  return RadioListTile<T>(
-                    toggleable: toggleable,
-                    dense: true,
-                    value: item.$1,
-                    title: Text(item.$2, style: titleMedium),
-                    subtitle: subtitleBuilder?.call(context, index, item.$1),
-                  );
-                },
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _onKey,
+      child: AlertDialog(
+        clipBehavior: Clip.hardEdge,
+        title: Text(widget.title),
+        constraints: widget.subtitleBuilder != null
+            ? const BoxConstraints.tightFor(width: 320)
+            : null,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        content: Material(
+          type: .transparency,
+          child: SingleChildScrollView(
+            child: RadioGroup<T>(
+              onChanged: (v) => Navigator.of(context).pop(v ?? widget.value),
+              groupValue: widget.value,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  widget.values.length,
+                  (index) {
+                    final item = widget.values[index];
+                    return RadioListTile<T>(
+                      focusNode: _nodes[index],
+                      toggleable: widget.toggleable,
+                      dense: true,
+                      value: item.$1,
+                      title: Text(item.$2, style: titleMedium),
+                      subtitle: widget.subtitleBuilder?.call(
+                        context,
+                        index,
+                        item.$1,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),

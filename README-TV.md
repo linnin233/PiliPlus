@@ -41,13 +41,13 @@
 
 ## 1. 安装包
 
-当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.3>
+当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.4>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
-| `PiliPlus-TV-slim-2.2.3-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-slim-2.2.3-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
-| `PiliPlus-TV-slim-2.2.3-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
+| `PiliPlus-TV-slim-2.2.4-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
+| `PiliPlus-TV-slim-2.2.4-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
+| `PiliPlus-TV-slim-2.2.4-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
 
 三个包都是 **Android Debug 签名**，且编译时强制 `TV_MODE=1`。
 
@@ -55,11 +55,11 @@
 
 ```powershell
 adb connect <电视IP>:5555
-adb install -r .\PiliPlus-TV-slim-2.2.3-dev-arm64-v8a.apk
+adb install -r .\PiliPlus-TV-slim-2.2.4-dev-arm64-v8a.apk
 
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
-adb install .\PiliPlus-TV-slim-2.2.3-arm64-v8a.apk
+adb install .\PiliPlus-TV-slim-2.2.4-arm64-v8a.apk
 ```
 
 也可以把 APK 拷到 U 盘，在电视上用“电视管家 / 文件管理”安装。

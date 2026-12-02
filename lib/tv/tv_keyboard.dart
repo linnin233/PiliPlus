@@ -1,99 +1,111 @@
 import 'package:PiliPlus/tv/tv_focus.dart';
-import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
-/// TV 遥控器字母键盘。方向键移动焦点，OK 输入，退格/返回关闭。
+/// newBV 风格的 TV 软键盘：6×6 字母数字网格 + 清除 / 删除 / 搜索。
+/// 键盘嵌在搜索页左列，不覆盖热词和历史。
 class TvKeyboard extends StatefulWidget {
   const TvKeyboard({
     super.key,
     required this.controller,
     required this.onSubmit,
-    required this.onClose,
-    this.hintText = '输入内容',
+    this.onChanged,
   });
 
   final TextEditingController controller;
   final VoidCallback onSubmit;
-  final VoidCallback onClose;
-  final String hintText;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<TvKeyboard> createState() => _TvKeyboardState();
 }
 
 class _TvKeyboardState extends State<TvKeyboard> {
-  final List<FocusNode> _letterNodes = List.generate(
-    36,
-    (i) => FocusNode(debugLabel: 'tv-keyboard-key-$i'),
-  );
-  final List<FocusNode> _actionKeys = List.generate(
-    5,
-    (i) => FocusNode(debugLabel: 'tv-keyboard-action-$i'),
-  );
+  static const _keys = [
+    ['A', 'B', 'C', 'D', 'E', 'F'],
+    ['G', 'H', 'I', 'J', 'K', 'L'],
+    ['M', 'N', 'O', 'P', 'Q', 'R'],
+    ['S', 'T', 'U', 'V', 'W', 'X'],
+    ['Y', 'Z', '1', '2', '3', '4'],
+    ['5', '6', '7', '8', '9', '0'],
+  ];
 
-  KeyEventResult _onKeyboardKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowDown &&
-        _letterNodes.sublist(29).any((node) => node.hasFocus)) {
-      _actionKeys.first.requestFocus();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowUp &&
-        _actionKeys.any((node) => node.hasFocus)) {
-      _letterNodes[29].requestFocus();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  KeyEventResult _onActionKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent ||
-        (event.logicalKey != LogicalKeyboardKey.arrowLeft &&
-            event.logicalKey != LogicalKeyboardKey.arrowRight) ||
-        !_actionKeys.any((node) => node.hasFocus)) {
-      return KeyEventResult.ignored;
-    }
-    final current = _actionKeys.indexWhere((node) => node.hasFocus);
-    final delta = event.logicalKey == LogicalKeyboardKey.arrowLeft ? -1 : 1;
-    final next = current + delta;
-    if (next >= 0 && next < _actionKeys.length) {
-      _actionKeys[next].requestFocus();
-    }
-    return KeyEventResult.handled;
-  }
+  final List<FocusNode> _nodes = List.generate(
+    39,
+    (i) => FocusNode(debugLabel: 'tv-keyboard-$i'),
+  );
 
   @override
   void initState() {
     super.initState();
-    TvMode.backHandler = _handleBack;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _letterNodes[10].requestFocus();
+        _nodes[0].requestFocus();
       }
     });
   }
 
   @override
   void dispose() {
-    if (TvMode.backHandler == _handleBack) {
-      TvMode.backHandler = null;
-    }
-    for (final node in _letterNodes) {
-      node.dispose();
-    }
-    for (final node in _actionKeys) {
+    for (final node in _nodes) {
       node.dispose();
     }
     super.dispose();
   }
 
-  bool _handleBack() {
-    widget.onClose();
-    return true;
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    // 只处理方向键；OK/回车必须继续冒泡给 TvFocusable 的 ActivateIntent。
+    if (key != LogicalKeyboardKey.arrowLeft &&
+        key != LogicalKeyboardKey.arrowRight &&
+        key != LogicalKeyboardKey.arrowUp &&
+        key != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    final current = _nodes.indexWhere((node) => node.hasFocus);
+    if (current < 0) {
+      return KeyEventResult.ignored;
+    }
+    int? next;
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (current < 36) {
+        if (current % 6 < 5) next = current + 1;
+      } else if (current < 38) {
+        next = current + 1;
+      }
+    } else if (key == LogicalKeyboardKey.arrowLeft) {
+      if (current < 36) {
+        if (current % 6 > 0) next = current - 1;
+      } else if (current > 36) {
+        next = current - 1;
+      }
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      if (current < 30) {
+        next = current + 6;
+      } else if (current < 36) {
+        next = 36;
+      }
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      if (current >= 36) {
+        next = 30;
+      } else if (current >= 6) {
+        next = current - 6;
+      }
+    }
+    if (next != null) {
+      _nodes[next].requestFocus();
+      return KeyEventResult.handled;
+    }
+    // 向右/向上离开键盘，进入右侧热词或顶部搜索框。
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowUp) {
+      return KeyEventResult.ignored;
+    }
+    // 左边和下边到底就停住，避免焦点跳走。
+    return KeyEventResult.handled;
   }
 
   void _insert(String char) {
@@ -103,7 +115,7 @@ class _TvKeyboardState extends State<TvKeyboard> {
       ..selection = TextSelection.collapsed(
         offset: text.length + char.length,
       );
-    setState(() {});
+    widget.onChanged?.call(widget.controller.text);
   }
 
   void _backspace() {
@@ -111,154 +123,102 @@ class _TvKeyboardState extends State<TvKeyboard> {
     if (text.isEmpty) {
       return;
     }
-    final selection = widget.controller.selection;
-    final start = selection.isValid ? selection.start : text.length;
-    final end = selection.isValid ? selection.end : text.length;
-    final next = start < end
-        ? text.replaceRange(start, end, '')
-        : text.substring(0, text.length - 1);
     widget.controller
-      ..text = next
-      ..selection = TextSelection.collapsed(
-        offset: start < end ? start : next.length,
-      );
-    setState(() {});
+      ..text = text.substring(0, text.length - 1)
+      ..selection = TextSelection.collapsed(offset: text.length - 1);
+    widget.onChanged?.call(widget.controller.text);
   }
 
-  void _clear() {
-    widget.controller.clear();
-    setState(() {});
+  void _onTap(int index) {
+    if (index == 36) {
+      widget.controller.clear();
+      widget.onChanged?.call('');
+    } else if (index == 37) {
+      _backspace();
+    } else if (index == 38) {
+      widget.onSubmit();
+    } else {
+      final key = _keys[index ~/ 6][index % 6];
+      _insert(RegExp(r'[A-Z]').hasMatch(key) ? key.toLowerCase() : key);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Focus(
       canRequestFocus: false,
-      debugLabel: 'tv-keyboard',
-      onKeyEvent: _onKeyboardKey,
-      child: Container(
-        color: const Color(0xF5000000),
-        padding: const EdgeInsets.fromLTRB(36, 22, 36, 20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                widget.controller.text.isEmpty
-                    ? widget.hintText
-                    : widget.controller.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: widget.controller.text.isEmpty
-                      ? Colors.white38
-                      : Colors.white,
-                  fontSize: 20,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _row('1234567890'.split(''), startIndex: 0),
-            _row('qwertyuiop'.split(''), startIndex: 10),
-            _row('asdfghjkl'.split(''), startIndex: 20),
-            _row('zxcvbnm'.split(''), startIndex: 29),
-            _row(['空格', '退格', '清空', '搜索', '关闭'], action: true),
-            const SizedBox(height: 4),
-            Text(
-              '方向键选择 · OK 输入 · 返回键关闭',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.3),
-                fontSize: 12,
-              ),
+      onKeyEvent: _onKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var row = 0; row < 6; row++) ...[
+            if (row > 0) const SizedBox(height: 6),
+            Row(
+              children: [
+                for (var column = 0; column < 6; column++) ...[
+                  if (column > 0) const SizedBox(width: 6),
+                  _keyWidget(_keys[row][column], row * 6 + column),
+                ],
+              ],
             ),
           ],
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: _actionWidget('清除', 36)),
+              const SizedBox(width: 6),
+              Expanded(child: _actionWidget('删除', 37)),
+              const SizedBox(width: 6),
+              Expanded(child: _actionWidget('搜索', 38, primary: true)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _keyWidget(String label, int index) {
+    return TvFocusable(
+      focusNode: _nodes[index],
+      onTap: () => _onTap(index),
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
         ),
       ),
     );
   }
 
-  Widget _row(
-    List<String> keys, {
-    bool action = false,
-    int startIndex = 0,
-  }) {
-    final row = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < keys.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          _key(
-            keys[i],
-            action: action,
-            focusNode: action ? _actionKeys[i] : _letterNodes[startIndex + i],
-          ),
-        ],
-      ],
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 7),
-      child: action
-          ? Focus(
-              canRequestFocus: false,
-              onKeyEvent: _onActionKey,
-              child: row,
-            )
-          : row,
-    );
-  }
-
-  Widget _key(String label, {bool action = false, FocusNode? focusNode}) {
-    final isLetter = label.length == 1 && RegExp(r'[a-zA-Z]').hasMatch(label);
-    final text = label;
-    final width = switch (label) {
-      '空格' => 220.0,
-      '搜索' => 130.0,
-      '关闭' => 110.0,
-      _ => 58.0,
-    };
-    final isPrimary = label == '搜索';
+  Widget _actionWidget(String label, int index, {bool primary = false}) {
     return TvFocusable(
-      focusNode: focusNode,
-      onTap: () {
-        switch (label) {
-          case '空格':
-            _insert(' ');
-          case '退格':
-            _backspace();
-          case '清空':
-            _clear();
-          case '搜索':
-            widget.onSubmit();
-          case '关闭':
-            widget.onClose();
-          default:
-            _insert(text);
-        }
-      },
-      borderRadius: BorderRadius.circular(9),
+      focusNode: _nodes[index],
+      onTap: () => _onTap(index),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
-        width: width,
-        height: 50,
+        height: 38,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isPrimary
+          color: primary
               ? Theme.of(context).colorScheme.primary
-              : Colors.white.withValues(alpha: action ? 0.09 : 0.12),
-          borderRadius: BorderRadius.circular(9),
+              : Colors.white.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          text,
+          label,
           style: TextStyle(
-            color: isPrimary ? Colors.black : Colors.white,
-            fontSize: isLetter ? 20 : 15,
-            fontWeight: isPrimary ? FontWeight.w600 : FontWeight.normal,
+            color: primary ? Colors.black : Colors.white,
+            fontSize: 14,
+            fontWeight: primary ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
       ),

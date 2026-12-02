@@ -256,9 +256,16 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
     }
   }
 
+  bool _resumeAfterMenu = false;
+
   void _openMenu() {
     if (_menuOpen) {
       return;
+    }
+    // 打开蒙版时暂停，关闭后恢复原播放状态。
+    _resumeAfterMenu = player.playerStatus.isPlaying;
+    if (_resumeAfterMenu) {
+      unawaited(player.pause());
     }
     setState(() => _menuOpen = true);
     TvMode.backHandler = _handleBack;
@@ -276,6 +283,10 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
     setState(() => _menuOpen = false);
     // 蒙版关闭后仍然由连播页接管返回键：返回首页，而不是退出 App。
     TvMode.backHandler = _handleBack;
+    if (_resumeAfterMenu) {
+      _resumeAfterMenu = false;
+      unawaited(player.play());
+    }
     _pageFocus.requestFocus();
   }
 
