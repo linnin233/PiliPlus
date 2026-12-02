@@ -6,6 +6,7 @@ import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -256,7 +257,16 @@ Future<void> _showVideoQaDialog(
     builder: (context) => SelectDialog<int>(
       title: '默认画质',
       value: Pref.defaultVideoQa,
-      values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
+      values: VideoQuality.values
+          .where(
+            (e) =>
+                !TvMode.enabled ||
+                (e != VideoQuality.dolbyVision &&
+                    e != VideoQuality.super8k &&
+                    e != VideoQuality.hdrVivid),
+          )
+          .map((e) => (e.code, e.desc))
+          .toList(),
     ),
   );
   if (res != null) {
@@ -274,7 +284,16 @@ Future<void> _showVideoCellularQaDialog(
     builder: (context) => SelectDialog<int>(
       title: '蜂窝网络画质',
       value: Pref.defaultVideoQaCellular,
-      values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
+      values: VideoQuality.values
+          .where(
+            (e) =>
+                !TvMode.enabled ||
+                (e != VideoQuality.dolbyVision &&
+                    e != VideoQuality.super8k &&
+                    e != VideoQuality.hdrVivid),
+          )
+          .map((e) => (e.code, e.desc))
+          .toList(),
     ),
   );
   if (res != null) {

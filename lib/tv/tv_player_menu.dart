@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:flutter/services.dart';
@@ -225,7 +226,15 @@ Future<void> showTvPlayerQuality(
   VideoDetailController detail,
 ) {
   final info = detail.data;
-  final formats = info.supportFormats ?? const [];
+  // TV 上过滤 8K / 杜比视界 / HDR Vivid：很多电视没有对应解码器，
+  // 选中后会直接提示无法加载解码器。
+  final formats = (info.supportFormats ?? const [])
+      .where(
+        (e) =>
+            !TvMode.enabled ||
+            (e.quality != 126 && e.quality != 127 && e.quality != 129),
+      )
+      .toList();
   final available = info.dash?.video?.map((item) => item.id).toSet() ?? <int>{};
   final current = detail.currentVideoQa.value?.code;
   return showDialog<void>(

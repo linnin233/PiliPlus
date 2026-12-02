@@ -96,6 +96,12 @@ abstract final class TvMode {
       if (currentBuffer is num && currentBuffer > 128) {
         setting.put(SettingBoxKey.bufferSize, 64.0);
       }
+      // 电视不支持 8K / 杜比视界 / HDR Vivid 时会报无法加载解码器，
+      // 默认画质自动回退到 4K。
+      final currentQa = setting.get(SettingBoxKey.defaultVideoQa);
+      if (currentQa == 126 || currentQa == 127 || currentQa == 129) {
+        setting.put(SettingBoxKey.defaultVideoQa, 120);
+      }
       if (setting.get('tvPrefsApplied') == true) {
         return;
       }
