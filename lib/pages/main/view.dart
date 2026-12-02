@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/pages/tv_series/activation.dart';
 import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -291,7 +292,10 @@ class _MainAppState extends PopScopeState<MainApp>
       child: Column(
         children: [
           const SizedBox(height: 8),
-          userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+          userAvatar(
+            colorScheme: _colorScheme,
+            mainController: _mainController,
+          ),
           const SizedBox(height: 12),
           _tvSideBarEntry(
             icon: const Icon(Icons.search),
@@ -457,13 +461,18 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
-    child = Material(
-      child: MainLayout(
-        sideBar: sideBar,
-        bottomNav: bottomNav,
-        body: Padding(padding: padding, child: child),
-      ),
-    );
+    final content = child;
+    child = Obx(() {
+      // 连播页全屏播放，隐藏左侧导航栏；返回键回首页。
+      final hideSideBar = TvMode.enabled && TvSeriesActivation.active.value;
+      return Material(
+        child: MainLayout(
+          sideBar: hideSideBar ? null : sideBar,
+          bottomNav: bottomNav,
+          body: Padding(padding: padding, child: content),
+        ),
+      );
+    });
 
     if (PlatformUtils.isMobile) {
       return AnnotatedRegion<SystemUiOverlayStyle>(

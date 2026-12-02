@@ -81,6 +81,12 @@ class MainController extends GetxController
     setNavBarConfig();
     TvSeriesActivation.active.value =
         navigationBars[selectedIndex.value] == NavigationBarType.series;
+    ever<bool>(TvSeriesActivation.exitRequested, (value) {
+      if (value) {
+        TvSeriesActivation.exitRequested.value = false;
+        setIndex(0);
+      }
+    });
 
     controller = mainTabBarView
         ? TabController(

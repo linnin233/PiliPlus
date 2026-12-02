@@ -102,6 +102,7 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
     if (!_active) {
       return;
     }
+    TvMode.backHandler = _handleBack;
     // 点击侧栏后焦点还在侧栏，等这一帧结束再抢回播放页。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _active) {
@@ -119,6 +120,9 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
   }
 
   void _deactivate() {
+    if (TvMode.backHandler == _handleBack) {
+      TvMode.backHandler = null;
+    }
     if (player.playerStatus.isPlaying) {
       unawaited(player.pause());
     }
@@ -208,6 +212,10 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
         onInit: () {
           if (mounted && token == _playToken) {
             setState(() {});
+            if (player.videoController != null &&
+                !player.playerStatus.isPlaying) {
+              unawaited(player.play());
+            }
           }
         },
       );
@@ -266,21 +274,25 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
       return;
     }
     setState(() => _menuOpen = false);
-    if (TvMode.backHandler == _handleBack) {
-      TvMode.backHandler = null;
-    }
+    // 蒙版关闭后仍然由连播页接管返回键：返回首页，而不是退出 App。
+    TvMode.backHandler = _handleBack;
     _pageFocus.requestFocus();
   }
 
   bool _handleBack() {
-    if (!_menuOpen) {
+    if (!_active) {
       return false;
     }
-    // 清晰度/倍速等对话框打开时，返回键先交给对话框。
-    if (mounted && ModalRoute.of(context)?.isCurrent != true) {
-      return false;
+    if (_menuOpen) {
+      // 清晰度/倍速等对话框打开时，返回键先交给对话框。
+      if (mounted && ModalRoute.of(context)?.isCurrent != true) {
+        return false;
+      }
+      _closeMenu();
+      return true;
     }
-    _closeMenu();
+    // 蒙版关闭时，返回键回首页，而不是退出 App。
+    TvSeriesActivation.exitRequested.value = true;
     return true;
   }
 
@@ -425,6 +437,7 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
   }
 
   String get _qualityLabel => switch (_quality) {
+    120 => '4K',
     80 => '1080P',
     64 => '720P',
     32 => '480P',
@@ -494,7 +507,12 @@ class _TvSeriesPageState extends State<TvSeriesPage> {
     final selected = await _showOptionsDialog<int>(
       title: '清晰度',
       current: _quality,
-      options: const [(80, '1080P'), (64, '720P'), (32, '480P')],
+      options: const [
+        (120, '4K'),
+        (80, '1080P'),
+        (64, '720P'),
+        (32, '480P'),
+      ],
     );
     if (selected != null && selected != _quality) {
       _quality = selected;

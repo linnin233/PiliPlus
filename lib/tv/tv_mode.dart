@@ -64,6 +64,12 @@ abstract final class TvMode {
     _prefsApplied = true;
     try {
       final setting = GStorage.setting;
+      // 默认缓存 500MB；设置页「其它设置 → 最大缓存大小」仍然保留。
+      if (setting.get('tvCacheApplied') != true) {
+        setting
+          ..put('tvCacheApplied', true)
+          ..put(SettingBoxKey.maxCacheSize, 500 * 1024 * 1024);
+      }
       if (setting.get('tvPrefsApplied') == true) {
         return;
       }
