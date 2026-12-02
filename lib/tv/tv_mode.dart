@@ -70,6 +70,32 @@ abstract final class TvMode {
           ..put('tvCacheApplied', true)
           ..put(SettingBoxKey.maxCacheSize, 500 * 1024 * 1024);
       }
+      // TV 4K 播放优化：优先 HEVC、增大缓冲、默认关闭超分。
+      // 只在用户没有手动设置过这些项时写入，不覆盖自定义配置。
+      if (setting.get('tvPerfApplied') != true) {
+        setting.put('tvPerfApplied', true);
+        if (setting.get(SettingBoxKey.preferCodecs) == null) {
+          setting.put(
+            SettingBoxKey.preferCodecs,
+            const ['HEVC', 'AVC', 'AV1'],
+          );
+        }
+        if (setting.get(SettingBoxKey.bufferSize) == null) {
+          setting.put(SettingBoxKey.bufferSize, 64.0);
+        }
+        if (setting.get(SettingBoxKey.bufferSec) == null) {
+          setting.put(SettingBoxKey.bufferSec, 30.0);
+        }
+        if (setting.get(SettingBoxKey.superResolutionType) == null) {
+          setting.put(SettingBoxKey.superResolutionType, 0);
+        }
+      }
+      // 缓冲大小是 mpv 的前后各一份内存缓冲，500MB 这种值在 4K 下会把
+      // 电视内存吃满，反而更容易卡顿；TV 上限制到 64MB。
+      final currentBuffer = setting.get(SettingBoxKey.bufferSize);
+      if (currentBuffer is num && currentBuffer > 128) {
+        setting.put(SettingBoxKey.bufferSize, 64.0);
+      }
       if (setting.get('tvPrefsApplied') == true) {
         return;
       }

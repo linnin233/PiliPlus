@@ -161,7 +161,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final FocusNode _tvMenuFocusNode = FocusNode(debugLabel: 'tv-video-menu');
   // 打开详情页的那次 OK 可能还会落到新页面的播放器上，短暂忽略。
   final DateTime _tvSelectGuardUntil = DateTime.now().add(
-    const Duration(milliseconds: 650),
+    const Duration(milliseconds: 250),
   );
 
   @override

@@ -42,6 +42,7 @@ import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/pages/video/download_panel/view.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/pages/video/medialist/view.dart';
 import 'package:PiliPlus/pages/video/note/view.dart';
 import 'package:PiliPlus/pages/video/post_panel/view.dart';
@@ -685,6 +686,22 @@ class VideoDetailController extends GetxController
   VideoItem findVideoByQa(int qa, {bool setCodecs = false}) {
     /// 根据currentVideoQa和currentDecodeFormats 重新设置videoUrl
     final videoList = data.dash!.video!.where((i) => i.id == qa).toList();
+
+    // 4K/8K 优先 HEVC：电视对 HEVC 硬解支持远好于 AV1，
+    // 选到 AV1 4K 时很多设备会回退软解，直接卡成幻灯片。
+    if (TvMode.enabled && qa >= 120) {
+      final hevc = videoList.firstWhereOrNull(
+        (i) =>
+            i.codecs?.startsWith('hev') == true ||
+            i.codecs?.startsWith('hvc') == true,
+      );
+      if (hevc != null) {
+        if (setCodecs) {
+          currentDecodeFormats = VideoDecodeFormatType.HEVC;
+        }
+        return hevc;
+      }
+    }
 
     final currentCodes = currentDecodeFormats.codes;
     VideoItem? bestVideo;
