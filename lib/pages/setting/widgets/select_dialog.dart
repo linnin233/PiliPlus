@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
+import 'package:PiliPlus/tv/tv_focus.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:dio/dio.dart';
@@ -40,14 +41,17 @@ class _SelectDialogState<T> extends State<SelectDialog<T>> {
     widget.values.length,
     (i) => FocusNode(debugLabel: 'select-dialog-$i'),
   );
+  int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    _index = widget.values.indexWhere((e) => e.$1 == widget.value);
+    if (_index < 0) _index = 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final index = widget.values.indexWhere((e) => e.$1 == widget.value);
-      _nodes[index < 0 ? 0 : index].requestFocus();
+      if (mounted) {
+        _nodes[_index].requestFocus();
+      }
     });
   }
 
@@ -70,61 +74,110 @@ class _SelectDialogState<T> extends State<SelectDialog<T>> {
         key != LogicalKeyboardKey.arrowRight) {
       return KeyEventResult.ignored;
     }
-    final current = _nodes.indexWhere((node) => node.hasFocus);
-    if (current < 0) {
-      return KeyEventResult.ignored;
-    }
     final delta =
         key == LogicalKeyboardKey.arrowDown ||
             key == LogicalKeyboardKey.arrowRight
         ? 1
         : -1;
-    final next = (current + delta).clamp(0, _nodes.length - 1);
-    _nodes[next].requestFocus();
+    final next = (_index + delta).clamp(0, _nodes.length - 1);
+    if (next != _index) {
+      _index = next;
+      _nodes[next].requestFocus();
+    }
     // 边界也吞掉，避免焦点跑到对话框背后的设置页。
     return KeyEventResult.handled;
+  }
+
+  void _select(int index) {
+    final value = widget.values[index].$1;
+    Navigator.of(context).pop(
+      widget.toggleable && value == widget.value ? null : value,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final titleMedium = TextTheme.of(context).titleMedium!;
+    final colorScheme = Theme.of(context).colorScheme;
     return Focus(
       canRequestFocus: false,
       onKeyEvent: _onKey,
       child: AlertDialog(
         clipBehavior: Clip.hardEdge,
         title: Text(widget.title),
-        constraints: widget.subtitleBuilder != null
-            ? const BoxConstraints.tightFor(width: 320)
-            : null,
+        constraints: const BoxConstraints(minWidth: 360, maxWidth: 420),
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         content: Material(
           type: .transparency,
           child: SingleChildScrollView(
-            child: RadioGroup<T>(
-              onChanged: (v) => Navigator.of(context).pop(v ?? widget.value),
-              groupValue: widget.value,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(
-                  widget.values.length,
-                  (index) {
-                    final item = widget.values[index];
-                    return RadioListTile<T>(
-                      focusNode: _nodes[index],
-                      toggleable: widget.toggleable,
-                      dense: true,
-                      value: item.$1,
-                      title: Text(item.$2, style: titleMedium),
-                      subtitle: widget.subtitleBuilder?.call(
-                        context,
-                        index,
-                        item.$1,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(widget.values.length, (index) {
+                final item = widget.values[index];
+                final selected = item.$1 == widget.value;
+                final subtitle = widget.subtitleBuilder?.call(
+                  context,
+                  index,
+                  item.$1,
+                );
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  child: TvFocusable(
+                    focusNode: _nodes[index],
+                    onTap: () => _select(index),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      canRequestFocus: false,
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _select(index),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? colorScheme.primary.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 20,
+                              color: selected
+                                  ? colorScheme.primary
+                                  : colorScheme.outline,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.$2, style: titleMedium),
+                                  if (subtitle != null) subtitle,
+                                ],
+                              ),
+                            ),
+                            if (selected)
+                              Icon(
+                                Icons.check,
+                                size: 20,
+                                color: colorScheme.primary,
+                              ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
-              ),
+                    ),
+                  ),
+                );
+              }),
             ),
           ),
         ),
