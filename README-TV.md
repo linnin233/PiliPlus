@@ -20,6 +20,10 @@
 在上一版 TV 适配基础上按电视场景做了精简（手机模式完全不变，所有新逻辑由 `TvMode.enabled` 门控）：
 
 - 首页固定 5 个 Tab：推荐 / 热门 / 番剧 / 影视 / 直播，去掉“分区”，推荐在首位。
+- 侧栏新增“连播”：推荐 / 热门双片源，上下键切换视频，播完自动下一个；空格或菜单键打开蒙版，可切换片源、列表跳转、清晰度、倍速、弹幕、自动连播、画面比例。
+- 搜索页新增 TV 字母键盘：方向键选键、OK 输入、退格 / 清空 / 搜索 / 关闭，返回键收起。
+- 设置页 TV 精简：只保留隐私、音视频、播放器、外观、其它、关于；标题栏加回深 / 浅色快捷切换。
+- 封面图按控件实际宽度向 CDN 请求缩略图，减少电视大屏多封面场景的下载和解码压力。
 - 左侧栏新增“搜索 / 设置”入口，隐藏动态未读数字角标。
 - 视频卡片去掉“更多（⋮）”按钮，方向键不再停在卡片角落。
 - 推荐页顶部新增“继续播放”横向行（复用观看历史接口，回车带进度续播）。
@@ -37,13 +41,13 @@
 
 ## 1. 安装包
 
-当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.2>
+当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.3>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
-| `PiliPlus-TV-slim-2.2.2-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-slim-2.2.2-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
-| `PiliPlus-TV-slim-2.2.2-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
+| `PiliPlus-TV-slim-2.2.3-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
+| `PiliPlus-TV-slim-2.2.3-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
+| `PiliPlus-TV-slim-2.2.3-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
 
 三个包都是 **Android Debug 签名**，且编译时强制 `TV_MODE=1`。
 
@@ -51,11 +55,11 @@
 
 ```powershell
 adb connect <电视IP>:5555
-adb install -r .\PiliPlus-TV-slim-2.2.2-dev-arm64-v8a.apk
+adb install -r .\PiliPlus-TV-slim-2.2.3-dev-arm64-v8a.apk
 
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
-adb install .\PiliPlus-TV-slim-2.2.2-arm64-v8a.apk
+adb install .\PiliPlus-TV-slim-2.2.3-arm64-v8a.apk
 ```
 
 也可以把 APK 拷到 U 盘，在电视上用“电视管家 / 文件管理”安装。

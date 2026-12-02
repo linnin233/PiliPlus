@@ -210,23 +210,28 @@ abstract final class ImageUtils {
     r'(@(\d+[a-z]_?)*)(\..*)?$',
     caseSensitive: false,
   );
-  static String thumbnailUrl(String? src, [int maxQuality = 1]) {
+  static String thumbnailUrl(
+    String? src, [
+    int maxQuality = 1,
+    int? maxWidth,
+  ]) {
     if (src != null && maxQuality != 100) {
       maxQuality = math.max(maxQuality, GlobalData().imgQuality);
+      final widthPart = maxWidth == null ? '' : '${maxWidth}w_';
       bool hasMatch = false;
       src = src.splitMapJoin(
         _thumbRegex,
         onMatch: (match) {
           hasMatch = true;
           String suffix = match.group(3) ?? '.webp';
-          return '${match.group(1)}_${maxQuality}q$suffix';
+          return '@${widthPart}${maxQuality}q$suffix';
         },
         onNonMatch: (String str) {
           return str;
         },
       );
       if (!hasMatch) {
-        src += '@${maxQuality}q.webp';
+        src += '@${widthPart}${maxQuality}q.webp';
       }
     }
     return src.http2https;

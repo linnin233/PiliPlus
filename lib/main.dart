@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/pages/tv_series/activation.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
@@ -295,7 +296,9 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
   if (key == .space) {
     // Inside the video page the PlayerFocus has the tagged
     // VideoDetailController, so it opens the TV playback menu itself.
-    if (Get.currentRoute.startsWith('/video')) {
+    // 连播页也用空格打开自己的蒙版，不能被全局设置键抢走。
+    if (Get.currentRoute.startsWith('/video') ||
+        TvSeriesActivation.active.value) {
       return .ignored;
     }
     if (Get.currentRoute != '/setting') {

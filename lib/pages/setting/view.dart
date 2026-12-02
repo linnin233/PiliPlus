@@ -9,8 +9,12 @@ import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -42,7 +46,20 @@ class _SettingPageState extends State<SettingPage> {
   late bool _isPortrait;
   late ThemeData theme;
 
-  static const List<_SettingsModel> _items = [
+  static const Set<SettingType> _tvTypes = {
+    SettingType.privacySetting,
+    SettingType.videoSetting,
+    SettingType.playSetting,
+    SettingType.styleSetting,
+    SettingType.extraSetting,
+    SettingType.about,
+  };
+
+  List<_SettingsModel> get _items => TvMode.enabled
+      ? _allItems.where((e) => _tvTypes.contains(e.type)).toList()
+      : _allItems;
+
+  static const List<_SettingsModel> _allItems = [
     _SettingsModel(
       type: .privacySetting,
       subtitle: '账号、黑名单',
@@ -110,6 +127,25 @@ class _SettingPageState extends State<SettingPage> {
     return SimpleScaffold(
       appBar: AppBar(
         title: _isPortrait ? const Text('设置') : Text(_type.title),
+        actions: [
+          IconButton(
+            tooltip: ThemeUtils.isDarkMode ? '切换到浅色模式' : '切换到深色模式',
+            icon: Icon(
+              ThemeUtils.isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+            onPressed: () {
+              final next = ThemeUtils.isDarkMode
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+              GStorage.setting.put(SettingBoxKey.themeMode, next.index);
+              Get.changeThemeMode(ThemeUtils.themeMode = next);
+              setState(() {});
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: ViewSafeArea(
         child: _isPortrait

@@ -12,7 +12,9 @@ import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
+import 'package:PiliPlus/pages/tv_series/activation.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -77,6 +79,8 @@ class MainController extends GetxController
     }
 
     setNavBarConfig();
+    TvSeriesActivation.active.value =
+        navigationBars[selectedIndex.value] == NavigationBarType.series;
 
     controller = mainTabBarView
         ? TabController(
@@ -225,11 +229,29 @@ class MainController extends GetxController
   }
 
   void setNavBarConfig() {
+    if (TvMode.enabled) {
+      // TV 固定导航：首页 / 连播 / 动态 / 我的，不受手机端排序影响。
+      this.navigationBars = const [
+        NavigationBarType.home,
+        NavigationBarType.series,
+        NavigationBarType.dynamics,
+        NavigationBarType.mine,
+      ];
+      final defPage = Pref.defaultHomePage;
+      selectedIndex.value = math.max(
+        0,
+        this.navigationBars.indexOf(defPage),
+      );
+      return;
+    }
     List<int>? navBarSort =
         (GStorage.setting.get(SettingBoxKey.navBarSort) as List?)?.fromCast();
     late final List<NavigationBarType> navigationBars;
     if (navBarSort == null || navBarSort.isEmpty) {
-      navigationBars = NavigationBarType.values;
+      // 连播只在 TV 侧栏出现，手机端保持原导航。
+      navigationBars = NavigationBarType.values
+          .where((e) => e != NavigationBarType.series)
+          .toList();
     } else {
       navigationBars = navBarSort
           .map(NavigationBarType.values.elementAt)
@@ -292,6 +314,7 @@ class MainController extends GetxController
     feedBack();
 
     final currentNav = navigationBars[value];
+    TvSeriesActivation.active.value = currentNav == NavigationBarType.series;
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {
@@ -314,7 +337,7 @@ class MainController extends GetxController
           () => switch (currentNav) {
             .home => homeController.showRefresh(),
             .dynamics => dynamicController.showRefresh(),
-            .mine => null,
+            .mine || .series => null,
           },
         );
       } else {

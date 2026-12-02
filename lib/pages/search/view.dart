@@ -11,6 +11,8 @@ import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/tv/tv_keyboard.dart';
+import 'package:PiliPlus/tv/tv_mode.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -32,10 +34,49 @@ class _SearchPageState extends State<SearchPage> {
   late bool isPortrait;
   late EdgeInsets padding;
 
+  bool _keyboardOpen = false;
+
   @override
   void initState() {
     super.initState();
     _searchController = Get.put(SSearchController(_tag), tag: _tag);
+    if (TvMode.enabled) {
+      _searchController.searchFocusNode.addListener(_onSearchFocus);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _openKeyboard();
+        }
+      });
+    }
+  }
+
+  void _onSearchFocus() {
+    if (TvMode.enabled && _searchController.searchFocusNode.hasFocus) {
+      _openKeyboard();
+    }
+  }
+
+  void _openKeyboard() {
+    if (!TvMode.enabled || _keyboardOpen) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _keyboardOpen = true);
+  }
+
+  void _closeKeyboard() {
+    if (!_keyboardOpen) {
+      return;
+    }
+    setState(() => _keyboardOpen = false);
+  }
+
+  @override
+  void dispose() {
+    if (TvMode.enabled) {
+      _searchController.searchFocusNode.removeListener(_onSearchFocus);
+    }
+    super.dispose();
   }
 
   @override
@@ -55,32 +96,48 @@ class _SearchPageState extends State<SearchPage> {
         ? _buildHotSearch(isTrending: false)
         : null;
 
-    return SimpleScaffold(
-      appBar: _buildAppBar,
-      body: Padding(
-        padding: .only(left: padding.left, right: padding.right),
-        child: ViewInsetsSafeArea(
-          child: CustomScrollView(
-            slivers: [
-              if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isPortrait) ...[
-                ?trending,
-                _buildHistory,
-                ?rcmd,
-              ] else if (trending != null || rcmd != null)
-                SliverCrossAxisGroup(
-                  slivers: [
-                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+    return Stack(
+      children: [
+        SimpleScaffold(
+          appBar: _buildAppBar,
+          body: Padding(
+            padding: .only(left: padding.left, right: padding.right),
+            child: ViewInsetsSafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  if (_searchController.searchSuggestion) _buildSearchSuggest(),
+                  if (isPortrait) ...[
+                    ?trending,
                     _buildHistory,
-                  ],
-                )
-              else
-                _buildHistory,
-              SliverPadding(padding: .only(bottom: padding.bottom)),
-            ],
+                    ?rcmd,
+                  ] else if (trending != null || rcmd != null)
+                    SliverCrossAxisGroup(
+                      slivers: [
+                        SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+                        _buildHistory,
+                      ],
+                    )
+                  else
+                    _buildHistory,
+                  SliverPadding(padding: .only(bottom: padding.bottom)),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+        if (_keyboardOpen)
+          Positioned.fill(
+            child: TvKeyboard(
+              controller: _searchController.controller,
+              hintText: '搜索',
+              onSubmit: () {
+                _closeKeyboard();
+                _searchController.submit();
+              },
+              onClose: _closeKeyboard,
+            ),
+          ),
+      ],
     );
   }
 
@@ -116,7 +173,9 @@ class _SearchPageState extends State<SearchPage> {
       const SizedBox(width: 10),
     ],
     title: TextField(
-      autofocus: true,
+      autofocus: !TvMode.enabled,
+      readOnly: TvMode.enabled,
+      onTap: TvMode.enabled ? _openKeyboard : null,
       focusNode: _searchController.searchFocusNode,
       controller: _searchController.controller,
       textInputAction: TextInputAction.search,

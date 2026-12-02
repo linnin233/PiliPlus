@@ -72,7 +72,12 @@ class NetworkImgLayer extends StatelessWidget {
     }
     return CachedNetworkImage(
       gaplessPlayback: true,
-      imageUrl: ImageUtils.thumbnailUrl(src, quality),
+      // 按控件实际宽度向 CDN 请求缩略图，避免电视大屏下载/解码原图。
+      imageUrl: ImageUtils.thumbnailUrl(
+        src,
+        quality,
+        memCacheWidth ?? width.cacheSize(context),
+      ),
       width: width,
       height: height,
       memCacheWidth: memCacheWidth,
