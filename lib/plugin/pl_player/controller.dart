@@ -31,6 +31,7 @@ import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/tv/tv_mode.dart';
+import 'package:PiliPlus/tv/tv_playback_profile.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -54,7 +55,7 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -479,7 +480,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       : Pref.defaultVideoQa;
   late int cacheAudioQa = Pref.defaultAudioQa;
   bool enableHeart = true;
-  late final String? hwdec = Pref.enableHA ? Pref.hardwareDecoding : null;
+  late final String? hwdec = TvPlaybackProfile.resolveHwdec(
+    Pref.enableHA ? Pref.hardwareDecoding : null,
+  );
+
+  /// 电视端播放诊断信息，供播放菜单展示。
+  final RxString tvHwdec = ''.obs;
+  final RxString tvVideoSize = ''.obs;
+  final RxString tvVo = ''.obs;
+  bool _tvHwdecWarned = false;
+  Timer? _tvHwdecTimer;
 
   late final progressType = Pref.btmProgressBehavior;
   late final enableQuickDouble = Pref.enableQuickDouble;
@@ -847,6 +857,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final opt = {
       'video-sync': Pref.videoSync,
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
+      if (TvPlaybackProfile.active) ...TvPlaybackProfile.mpvOptions,
     };
     final autosync = Pref.autosync;
     if (autosync != '0') {
@@ -902,6 +913,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
+    if (TvPlaybackProfile.active) {
+      tvVideoSize.value = '';
+      tvHwdec.value = '';
+      tvVo.value = '';
+    }
 
     var player = _videoPlayerController;
 
@@ -1171,11 +1187,59 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           // SmartDialog.showToast('视频加载错误, $event');
         }
       }),
+      if (TvPlaybackProfile.active)
+        stream.videoParams.listen((params) {
+          final width = params.dw ?? 0;
+          final height = params.dh ?? 0;
+          if (width > 0 && height > 0) {
+            tvVideoSize.value = '${width}x$height';
+          }
+          _tvHwdecTimer?.cancel();
+          _tvHwdecTimer = Timer(
+            const Duration(seconds: 2),
+            _refreshTvDecoderInfo,
+          );
+        }),
     ];
+  }
+
+  /// 播放开始后回读实际生效的解码器与视频输出。
+  /// mpv 的 `hwdec` 只是候选列表，真正落到 copy 时不会报错，必须自己查。
+  void _refreshTvDecoderInfo() {
+    final player = _videoPlayerController;
+    if (player == null || !TvPlaybackProfile.active) {
+      return;
+    }
+    try {
+      final current = player.getProperty('hwdec-current');
+      tvHwdec.value = current;
+      tvVo.value = player.getProperty('vo');
+      final hint = TvPlaybackProfile.fallbackHint(current);
+      final sizeParts = tvVideoSize.value.split('x');
+      final height = sizeParts.length == 2
+          ? int.tryParse(sizeParts[1]) ?? 0
+          : 0;
+      if (hint != null && height >= 2000 && !_tvHwdecWarned) {
+        _tvHwdecWarned = true;
+        SmartDialog.showToast(hint);
+      }
+      if (kDebugMode) {
+        debugPrint(
+          '[TvPlayback] ${tvVideoSize.value} hwdec=$current '
+          'vo=${tvVo.value}',
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[TvPlayback] 读取解码信息失败: $e');
+      }
+    }
   }
 
   /// 移除事件监听
   void _removeListeners() {
+    _tvHwdecTimer?.cancel();
+    _tvHwdecTimer = null;
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;

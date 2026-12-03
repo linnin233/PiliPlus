@@ -50,6 +50,28 @@ Future<void> showTvPlayerMenu(
                   ),
                 ),
               ),
+              Obx(() {
+                final size = player.tvVideoSize.value;
+                final hwdec = player.tvHwdec.value;
+                final vo = player.tvVo.value;
+                if (size.isEmpty && hwdec.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
+                  child: Text(
+                    [
+                      if (size.isNotEmpty) size,
+                      if (hwdec.isNotEmpty) '解码 $hwdec',
+                      if (vo.isNotEmpty) vo,
+                    ].join(' · '),
+                    style: const TextStyle(
+                      color: Color(0xFF8A8A8E),
+                      fontSize: 12,
+                    ),
+                  ),
+                );
+              }),
               ListTile(
                 leading: Icon(
                   player.playerStatus.isPlaying
