@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
+import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
@@ -135,12 +136,12 @@ class _SettingPageState extends State<SettingPage> {
                   ? Icons.light_mode_outlined
                   : Icons.dark_mode_outlined,
             ),
-            onPressed: () {
+            onPressed: () async {
               final next = ThemeUtils.isDarkMode
-                  ? ThemeMode.light
-                  : ThemeMode.dark;
-              GStorage.setting.put(SettingBoxKey.themeMode, next.index);
-              Get.changeThemeMode(ThemeUtils.themeMode = next);
+                  ? ThemeType.light
+                  : ThemeType.dark;
+              await GStorage.setting.put(SettingBoxKey.themeMode, next.index);
+              Get.changeThemeMode(ThemeUtils.themeMode = next.toThemeMode);
               setState(() {});
             },
           ),

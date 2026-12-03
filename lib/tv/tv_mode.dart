@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/foundation.dart';
@@ -89,6 +90,10 @@ abstract final class TvMode {
         if (setting.get(SettingBoxKey.superResolutionType) == null) {
           setting.put(SettingBoxKey.superResolutionType, 0);
         }
+      }
+      // 电视桌面默认深色，用户切换后按选择持久化。
+      if (setting.get(SettingBoxKey.themeMode) == null) {
+        setting.put(SettingBoxKey.themeMode, ThemeType.dark.index);
       }
       // 缓冲大小是 mpv 的前后各一份内存缓冲，500MB 这种值在 4K 下会把
       // 电视内存吃满，反而更容易卡顿；TV 上限制到 64MB。

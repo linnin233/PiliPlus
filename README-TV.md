@@ -17,6 +17,13 @@
 
 ## 2026-12 TV 精简版（当前分支）
 
+### 2.2.6 更新
+
+- 4K 播放强制 `mediacodec` 零拷贝，避免回落到 `mediacodec-copy`；HDR 改用 `clip` tone mapping 并关闭峰值统计，缩放与色度采样降为 `bilinear`。
+- 播放菜单顶部新增诊断行：实际分辨率、`hwdec-current`、视频输出；4K 回落到拷贝或软解时提示。
+- 修复暗黑模式不持久：设置页快捷按钮原先写入 `ThemeMode` 的索引，与 `ThemeType` 枚举顺序不一致，导致浅色下切深色实际存成“跟随系统”，重启后变白。
+- 电视首次安装默认深色。
+
 在上一版 TV 适配基础上按电视场景做了精简（手机模式完全不变，所有新逻辑由 `TvMode.enabled` 门控）：
 
 - 首页固定 5 个 Tab：推荐 / 热门 / 番剧 / 影视 / 直播，去掉“分区”，推荐在首位。
@@ -41,13 +48,13 @@
 
 ## 1. 安装包
 
-当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.4>
+当前 Release：<https://github.com/linnin233/PiliPlus-TV/releases/tag/tv-slim-2.2.6>
 
 | 文件 | 包名 | 用途 |
 | --- | --- | --- |
-| `PiliPlus-TV-slim-2.2.4-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
-| `PiliPlus-TV-slim-2.2.4-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
-| `PiliPlus-TV-slim-2.2.4-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
+| `PiliPlus-TV-slim-2.2.6-arm64-v8a.apk` | `com.example.piliplus` | 正式包。**签名与原版不同，安装前必须先卸载原版**（会丢失原 App 的登录/设置）。 |
+| `PiliPlus-TV-slim-2.2.6-dev-arm64-v8a.apk` | `com.example.piliplus.dev` | 与原版共存，电视桌面显示 **PiliPlus dev**；建议先用它测试。 |
+| `PiliPlus-TV-slim-2.2.6-x86_64-emulator.apk` | `com.example.piliplus` | 仅用于 x86_64 Android TV 模拟器。 |
 
 三个包都是 **Android Debug 签名**，且编译时强制 `TV_MODE=1`。
 
@@ -55,11 +62,11 @@
 
 ```powershell
 adb connect <电视IP>:5555
-adb install -r .\PiliPlus-TV-slim-2.2.4-dev-arm64-v8a.apk
+adb install -r .\PiliPlus-TV-slim-2.2.6-dev-arm64-v8a.apk
 
 # 正式版（会覆盖原版，需要先卸载）
 adb uninstall com.example.piliplus
-adb install .\PiliPlus-TV-slim-2.2.4-arm64-v8a.apk
+adb install .\PiliPlus-TV-slim-2.2.6-arm64-v8a.apk
 ```
 
 也可以把 APK 拷到 U 盘，在电视上用“电视管家 / 文件管理”安装。
